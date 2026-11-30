@@ -307,7 +307,8 @@ async function duelApi(req, res, path, url) {
 
 // KBO 주식시장(아티팩트판) 문서 저장소: GET /api/stock/ABCD?v=N (바뀌면 바로, 아니면 기다렸다 돌려줌) · POST /api/stock/ABCD {op,path,...}
 async function stockApi(req, res, path, url) {
-  const m = path.match(/^\/api\/stock\/([A-Z0-9]{4,8})$/);
+  const m0 = path.match(/^\/api\/stock\/(?:([a-z]{2,10})\/)?([A-Z0-9]{4,8})$/);
+  const m = m0 && [m0[0], (m0[1] || 'team') + ':' + m0[2]];
   if (!m) return json(res, 404, { error: '없는 주소예요.' });
   try {
     if (req.method === 'GET' && url.searchParams.has('peek')) return json(res, 200, { exists: StockKv.exists(m[1]) });

@@ -2,7 +2,8 @@
 // 화면은 window.claude.use('db') 와 같은 모양의 얇은 껍데기(stock/kv.js)로 이걸 씀. 서버를 다시 켜면 비워짐.
 const ROOMS = new Map();
 const MAX_ROOMS = 3000, MAX_DOCS = 60, MAX_DOC = 20000, IDLE_MS = 12 * 3600e3;
-const okCode = c => /^[A-Z0-9]{4,8}$/.test(String(c || ''));
+// 방 열쇠 = 게임 종류:방 코드 (team:ABCD 구단 주식, player:ABCD 선수 주식)
+const okCode = c => /^[a-z]{2,10}:[A-Z0-9]{4,8}$/.test(String(c || ''));
 const okPath = p => typeof p === 'string' && p.length <= 120 && /^[A-Za-z0-9_\-/]+$/.test(p) && !p.includes('//');
 export class KvError extends Error {}
 

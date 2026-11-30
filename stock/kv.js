@@ -11,7 +11,8 @@
   try { uid = localStorage.getItem('kbo-stock-uid'); } catch (e) {}
   if (!uid) { uid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); try { localStorage.setItem('kbo-stock-uid', uid); } catch (e) {} }
 
-  const API = '/api/stock/' + code;
+  const NS = (document.currentScript && document.currentScript.dataset.ns) || '';
+  const API = '/api/stock/' + (NS ? NS + '/' : '') + code;
   const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
   let V = 0, docs = {}, loaded = false, failed = false;
   const pend = new Map(); // 아직 서버에 안 닿은 내 쓰기 (path → data | null(삭제))
@@ -102,7 +103,7 @@
       if (!/^[A-Z0-9]{4,8}$/.test(c)) { msg.textContent = '코드를 확인해 주세요'; return; }
       if (c === code) { msg.textContent = '지금 이 방이에요'; return; }
       try {
-        const j = await (await fetch('/api/stock/' + c + '?peek=1', { cache: 'no-store' })).json();
+        const j = await (await fetch('/api/stock/' + (NS ? NS + '/' : '') + c + '?peek=1', { cache: 'no-store' })).json();
         if (!j.exists) { msg.textContent = '없는 방이에요'; return; }
       } catch (x) { msg.textContent = '연결을 확인해 주세요'; return; }
       location.href = location.pathname + '?r=' + c;
