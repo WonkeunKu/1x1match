@@ -246,6 +246,9 @@ h1{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1.05;
 .seat .lbl{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;color:var(--pc)}
 .seat .nm{font-family:var(--f-display);font-size:26px;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .seat.open .nm{color:var(--chalk-dim);font-size:20px}
+.aibox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--slot);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:8px;padding:10px 14px}
+.aibox b{font-family:var(--f-display);font-weight:400;font-size:18px}
+.aibox select{background:var(--board);color:var(--chalk);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font:14px var(--f-body);max-width:430px}
 .joinrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.role{background:var(--slot);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:10px 14px;display:grid;gap:2px}.role b{font-family:var(--f-display);font-weight:400;font-size:20px;color:var(--blue)}
 .joinrow input{flex:0 1 320px;background:var(--board);border:1px solid var(--line);border-radius:6px;color:var(--chalk);font-family:var(--f-display);font-size:22px;padding:8px 12px}
 .joinrow input::placeholder{color:rgba(241,238,228,.35)}
@@ -576,7 +579,7 @@ function unwatch(){watchLocal=false;if(!writable()){render();return}write(c=>{co
 function leave(){write(c=>{if(c.phase!=='lobby')return null;const n=c.roster.filter(r=>r.uid!==me);if(n.length===c.roster.length)return null;c.roster=n;return c})}
 function start(){
  if(players().some(x=>!x.p)){toast('참가자 정보를 불러오는 중이에요. 잠시 후 다시 눌러 주세요');return}
- write(c=>{if(c.phase!=='lobby'||!c.roster.some(r=>r.uid===me))return null;c.phase='play';c.step=0;c.picks=pickN();return c})}
+ write(c=>{if(c.phase!=='lobby'||!c.roster.length)return null;const humans=c.roster.filter(r=>!r.ai);if(humans.length&&!humans.some(r=>r.uid===me))return null;c.phase='play';c.step=0;c.picks=pickN();return c})}
 async function done(){
  const k=kNow();
  const ok=await writeMe(p=>{if(st().phase!=='play'||p.doneStep>=k)return null;p.book=p.book||{};p.book[k]={cash:p.cash,hold:p.hold,cost:p.cost};p.doneStep=k;return p});
@@ -588,6 +591,61 @@ async function tryAdvance(k){
  if(!s.roster.every(r=>m[r.uid]&&m[r.uid].doneStep>=k))return;
  await write(c=>{if(c.phase!=='play'||c.gid!==s.gid||c.step!==k)return null;c.step=k+1;if(c.step>=6)c.phase='result';return c})}
 function undoTurn(){const k=kNow();writeMe(p=>{if(p.doneStep>=k)return null;const b=baseOf(p,k);p.cash=b.cash;p.hold=b.hold.slice();p.cost=b.cost.slice();return p}).then(ok=>{if(ok)toast('이번 달 거래를 취소했어요')})}
+/* ---------- AI 플레이어 ---------- */
+const AIS={
+ rand:{label:'감으로 찍기',lv:'쉬움',desc:'매달 아무 종목이나 1~3개 골라요'},
+ spread:{label:'분산 투자',lv:'쉬움',desc:'매달 살 수 있는 종목에 똑같이 나눠 담아요'},
+ blue:{label:'우량주',lv:'보통',desc:'시즌 OPS(투수는 피OPS)가 가장 좋은 2종목을 사요'},
+ mom:{label:'모멘텀',lv:'보통',desc:'지난달 주가가 가장 많이 오른 2종목을 사요'},
+ value:{label:'역발상',lv:'보통',desc:'지난달 가장 많이 떨어진 2종목을 사서 반등을 노려요'},
+ oracle:{label:'족집게',lv:'어려움',desc:'다음 달 성적을 대략 알고 있어요'}};
+let aiPick='blue',aiBusy=false,aiTimer=null;
+function hashStr(t){let h=1779033703;for(let i=0;i<t.length;i++){h=Math.imul(h^t.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rngOf(t){let a=hashStr(t);return()=>{a|=0;a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}}
+const shuf=(a,r)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const topBy=(arr,v)=>arr.slice().sort((a,b)=>v[b]-v[a]);
+// 시즌 누적 기록을 주가 단위로 (타자 OPS, 투수 1.5 − 피OPS)
+function lvlOf(i,ks){const x=T[i][2],a=ks.map(k=>x[7][k]).filter(Boolean);if(!a.length)return null;const s=a[0].map((_,j)=>a.reduce((t,r)=>t+r[j],0));
+ let ab,h,bb,hbp,sf,tb;if(x[2]==='B'){const[g,AB,H,d2,d3,hr,BB,HBP,SF]=s;ab=AB;h=H;bb=BB;hbp=HBP;sf=SF;tb=H+d2+2*d3+3*hr}else[ab,h,bb,hbp,sf,tb]=s.slice(11,17);
+ const d=ab+bb+hbp+sf,o=(d?(h+bb+hbp)/d:0)+(ab?tb/ab:0);return x[2]==='B'?o:1.5-o}
+function aiTargets(style,k,r){
+ const C=ORD.filter(i=>live(k,i)&&price[k][i]>0);if(!C.length)return [];
+ if(style==='spread')return C;
+ if(style==='rand')return shuf(C,r).slice(0,1+Math.floor(r()*3));
+ const v={};
+ if(style==='oracle'){C.forEach(i=>v[i]=price[k+1][i]/price[k][i]-1+(r()-.5)*.3);return topBy(C,v).filter(i=>v[i]>0).slice(0,2)}
+ if(!k)return shuf(C,r).slice(0,2);
+ if(style==='blue'){C.forEach(i=>v[i]=lvlOf(i,Array.from({length:k},(_,j)=>j))??0);return topBy(C,v).slice(0,2)}
+ if(style==='mom'||style==='value'){C.forEach(i=>{const m=mv(k,i);v[i]=m.v==null?null:(style==='mom'?m.v:-m.v)});const o=topBy(C.filter(i=>v[i]!=null),v).slice(0,2);return o.length?o:shuf(C,r).slice(0,2)}
+ return [];}
+function aiTrade(p,k,style,r){
+ const pr=price[k];
+ for(let i=0;i<N;i++){if(live(k,i)&&p.hold[i]){p.cash+=p.hold[i]*pr[i];p.hold[i]=0;p.cost[i]=0}}
+ const tg=aiTargets(style,k,r).filter(i=>pr[i]>0);
+ if(tg.length){const bud=p.cash/tg.length;
+  tg.forEach(i=>{const q=Math.floor(bud/pr[i]);if(q>0){p.cash-=q*pr[i];p.hold[i]+=q;p.cost[i]+=q*pr[i]}});
+  let more=true;while(more){more=false;for(const i of tg){if(p.cash>=pr[i]){p.cash-=pr[i];p.hold[i]++;p.cost[i]+=pr[i];more=true}}}}
+ p.book=p.book||{};p.book[k]={cash:p.cash,hold:p.hold.slice(),cost:p.cost.slice()};p.doneStep=k;return p}
+function scheduleAI(){
+ const s=st();if(aiBusy||!writable()||s.phase!=='play')return;
+ const k=s.step;if(!s.roster.some(r=>r.ai&&PL[r.uid]&&PL[r.uid].doneStep<k))return;
+ clearTimeout(aiTimer);aiTimer=setTimeout(runAI,900+Math.random()*600)}
+async function runAI(){
+ const s=st();if(aiBusy||!writable()||s.phase!=='play')return;aiBusy=true;const k=s.step;
+ try{for(const r of s.roster.filter(r=>r.ai)){
+   const ref=db.doc(`g/${s.gid}/p/${r.uid}`),snap=await ref.get();if(!snap.exists)continue;
+   const p=JSON.parse(JSON.stringify(snap.data()));if(p.doneStep>=k)continue;
+   if(st().step!==k||st().gid!==s.gid)break;
+   await ref.set(aiTrade(p,k,r.ai,rngOf(`${s.gid}|${r.uid}|${k}`)))}}
+ catch(e){}finally{aiBusy=false}
+ tryAdvance(k)}
+async function addAI(){
+ const st0=AIS[aiPick]?aiPick:'blue';let gid=null,uid='ai-'+Math.random().toString(36).slice(2,9),name='';
+ const ok=await write(c=>{if(c.phase!=='lobby'||c.roster.length>=MAXP)return null;
+  const same=c.roster.filter(r=>r.ai===st0).length;name='AI '+AIS[st0].label+(same?' '+(same+1):'');
+  c.roster.push({uid,name,ai:st0});gid=c.gid;return c});
+ if(ok&&gid){try{await db.doc(`g/${gid}/p/${uid}`).set(fresh(name))}catch(e){toast('AI 정보를 저장하지 못했어요')}}}
+function rmAI(uid){write(c=>{if(c.phase!=='lobby')return null;const n=c.roster.filter(r=>r.uid!==uid);if(n.length===c.roster.length)return null;c.roster=n;return c})}
 function newGame(){sel=-1;write(c=>{if(!(c.roster.some(r=>r.uid===me)||owner||c.phase!=='play'))return null;return blank()})}
 
 /* ---------- 헤더 ---------- */
@@ -623,7 +681,7 @@ function renderStatus(){
 function renderLobby(s){
  const el=$('lobbyView'),ae=document.activeElement,fid=ae&&ae.id,ss=ae&&ae.selectionStart,se=ae&&ae.selectionEnd;
  const r=ros(),mine=seated();
- const seats=Array.from({length:MAXP},(_,i)=>{const x=r[i];return x?`<div class="seat" style="--pc:${PC[i]}"><span class="lbl">PLAYER ${i+1}</span><span class="nm">${esc(x.name)}</span><span class="hint">${x.uid===me?'내 자리':'참가 완료'}</span></div>`:`<div class="seat open" style="--pc:rgba(241,238,228,.2)"><span class="lbl" style="color:var(--chalk-dim)">PLAYER ${i+1}</span><span class="nm">빈 자리</span></div>`}).join('');
+ const seats=Array.from({length:MAXP},(_,i)=>{const x=r[i];return x?`<div class="seat" style="--pc:${PC[i]}"><span class="lbl">PLAYER ${i+1}${x.ai?' · AI':''}</span><span class="nm">${esc(x.name)}</span><span class="hint">${x.ai?`${AIS[x.ai]?AIS[x.ai].lv:''} · ${AIS[x.ai]?AIS[x.ai].desc:''}`:x.uid===me?'내 자리':'참가 완료'}</span>${x.ai&&writable()?`<button class="btn" type="button" data-act="rmai" data-uid="${esc(x.uid)}" ${busy?'disabled':''} style="justify-self:start;margin-top:4px">빼기</button>`:''}</div>`:`<div class="seat open" style="--pc:rgba(241,238,228,.2)"><span class="lbl" style="color:var(--chalk-dim)">PLAYER ${i+1}</span><span class="nm">빈 자리</span></div>`}).join('');
  let joinrow;
  const isW=watching();
  if(mine)joinrow=`<button class="btn" type="button" data-act="leave" ${busy?'disabled':''}>참가 취소</button><button class="btn" type="button" data-act="watch" ${busy?'disabled':''}>관전자로 바꾸기</button><p class="hint">다른 참가자를 기다리는 중이에요.</p>`;
@@ -637,15 +695,18 @@ function renderLobby(s){
  const wl=wat();
  const wline=`<p class="hint">관전자 ${wl.length}명${wl.length?' · '+wl.map(w=>esc(w.name)).join(', '):''}</p>`;
  const go0=mine&&r.length?`<button class="btn primary big" type="button" data-act="start" ${busy?'disabled':''}>게임 시작 (${r.length}명)</button><p class="hint">참가자 누구든 누르면 바로 개막합니다. 시작 후에는 새로 참가할 수 없어요.</p>`:`<p class="hint">${r.length?'참가자가 게임을 시작하면 이 화면에서 관전할 수 있어요.':'참가자가 한 명 이상 들어오면 시작할 수 있어요.'} 플레이어로 참가하지 않은 사람은 관전만 할 수 있어요.</p>`;
- const go=go0;
+ const allAI=r.length&&r.every(x=>x.ai);
+ const go=allAI&&writable()&&!mine?`<button class="btn primary big" type="button" data-act="start" ${busy?'disabled':''}>AI끼리 시작 (${r.length}명)</button><p class="hint">AI만 있으면 내가 관전하면서 AI끼리 한 시즌을 겨뤄요.</p>`:go0;
+ const aibox=writable()?`<div class="aibox"><b>AI 플레이어 추가</b><select id="aiSel" aria-label="AI 성향">${Object.entries(AIS).map(([k,v])=>`<option value="${k}" ${k===aiPick?'selected':''}>${v.label} (${v.lv}) — ${v.desc}</option>`).join('')}</select><button class="btn primary" type="button" data-act="addai" ${busy||r.length>=MAXP?'disabled':''}>AI 추가</button><span class="hint">AI는 결과가 공개되면 곧바로 거래하고 완료를 눌러요.</span></div>`:'';
  el.innerHTML=`<div><h2>입장</h2><p class="sub">각자 자기 계정으로 이 페이지를 열고 플레이어 또는 관전자로 들어오세요. 플레이어는 최대 ${MAXP}명이에요.</p></div>
- <div class="seats">${seats}</div>${wline}<div class="joinrow">${joinrow}</div><div class="joinrow">${go}</div>
+ <div class="seats">${seats}</div>${wline}<div class="joinrow">${joinrow}</div>${aibox}<div class="joinrow">${go}</div>
  <div class="rules"><b>규칙</b><ul>
   <li>모두 <b>10만 원</b>으로 시작해요. 게임을 시작하면 2026 시즌 1군 선수 ${DATA.length}명 중 <b>10개 구단에서 1명씩, 10명이 무작위로 뽑혀요</b>. 종목 색은 그 팀 상징색이에요. 시즌 중 이적한 선수는 처음 상장된 팀의 종목으로 뽑히고, 이적하면 소식과 함께 소속이 '원래팀→새팀'으로 바뀌어요. 개막 주가는 타자·투수 모두 7,000원이에요. 한 판에 거래정지·상장폐지·신규 상장 중 적어도 하나는 꼭 나와요.</li>
   <li>구간은 3·4월, 5월, 6월, 7월, 8월, 9·10월 6개. 매달 결과가 나오면 주가가 <b>그 달 한 달 기록</b>으로 다시 매겨져요. 타자는 <b>OPS × 10,000원</b>(OPS .900 → 9,000원), 투수는 상대 타자에게 내준 OPS로 <b>(1.5 − 피OPS) × 10,000원</b>(피OPS .600 → 9,000원). 한 달 내내 출루를 못 하면(OPS 0) 주가도 0원이 되고, 0원짜리는 살 수 없어요.</li>
   <li>한 달 내내 1군 출전이 없으면(부상·2군) <b>거래정지</b>. 주가는 마지막 가격 그대로 묶이고, 그동안은 사거나 팔 수 없어요. 돌아오는 달 결과가 나오면 그 달 기록으로 다시 값이 매겨져요.</li>
   <li>시즌 끝까지 돌아오지 못하면 <b>상장폐지</b>, 들고 있던 주식은 0원이 돼요. 뽑힌 선수 중 개막 때 1군에 없던 선수는 숨겨져 있다가, 1군에 올라온 달에 <b>7,000원으로 깜짝 신규 상장</b>돼요.</li>
   <li>각자 사고팔기를 마치면 <b>거래 완료</b>를 누르세요. <b>참가자 전원</b>이 누르면 그 달 결과가 공개되고 주가가 움직여요. 9·10월 결과가 공개되면 최종 자산으로 순위를 매겨요.</li>
+  <li><b>AI 플레이어</b>를 넣을 수 있어요. 성향마다 투자 방식이 다르고, 족집게는 다음 달 성적을 대략 알고 있어요.</li>
   <li><b>관전자로 참가하기</b>를 고르면 거래 없이 그래프와 참가자별 자산만 봐요. 게임 시작 뒤에 들어온 사람도 관전자로 봐요.</li>
  </ul></div>`;
  if(fid){const f=$(fid);if(f){f.focus();try{f.setSelectionRange(ss,se)}catch(e){}}}}
@@ -858,8 +919,9 @@ $('board').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(b.dataset.sel!=null){const i=+b.dataset.sel;sel=sel===i?-1:i;renderBoard();renderRep();draw()}
  else if(b.dataset.buy!=null)openSheet(+b.dataset.buy,'buy');else if(b.dataset.sell!=null)openSheet(+b.dataset.sell,'sell')});
 $('lobbyView').addEventListener('input',e=>{if(e.target.id==='nm')draft=e.target.value});
+$('lobbyView').addEventListener('change',e=>{if(e.target.id==='aiSel')aiPick=e.target.value});
 $('lobbyView').addEventListener('keydown',e=>{if(e.target.id==='nm'&&e.key==='Enter'&&!busy)join()});
-$('lobbyView').addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||busy)return;const a=t.dataset.act;if(a==='join')join();else if(a==='watch')watch();else if(a==='unwatch')unwatch();else if(a==='leave')leave();else if(a==='start')start()});
+$('lobbyView').addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||busy)return;const a=t.dataset.act;if(a==='addai')addAI();else if(a==='rmai')rmAI(t.dataset.uid);else if(a==='join')join();else if(a==='watch')watch();else if(a==='unwatch')unwatch();else if(a==='leave')leave();else if(a==='start')start()});
 $('rep').addEventListener('keydown',e=>{const q=e.target.closest('[data-sel]');if(q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();q.click()}});
 $('rep').addEventListener('click',e=>{const q=e.target.closest('[data-sel]');if(q){const i=+q.dataset.sel;sel=sel===i?-1:i;renderRep();if(seated())renderBoard();draw();return}const h=e.target.closest('[data-act="help"]');if(h){showHelp=!showHelp;renderRep();requestAnimationFrame(draw);return}const t=e.target.closest('[data-act="adv"]');if(t&&!busy)tryAdvance(kNow())});
 $('undoBtn').addEventListener('click',undoTurn);
@@ -888,7 +950,7 @@ function memDB(){
  return{doc,collection:col}}
 function subPlayers(gid){
  if(subGid===gid)return;subGid=gid;if(unsubP)unsubP();PL={};
- unsubP=db.collection(`g/${gid}/p`).onSnapshot(s=>{const m={};s.docs.forEach(d=>{if(d.exists)m[d.id]=d.data()});PL=m;render()},()=>{})}
+ unsubP=db.collection(`g/${gid}/p`).onSnapshot(s=>{const m={};s.docs.forEach(d=>{if(d.exists)m[d.id]=d.data()});PL=m;render();scheduleAI()},()=>{})}
 const use=n=>(window.claude&&typeof window.claude.use==='function')?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 (async()=>{
  const[d,u,r]=await Promise.all([use('db'),use('user'),use('room')]);
@@ -899,6 +961,7 @@ const use=n=>(window.claude&&typeof window.claude.use==='function')?window.claud
  db.doc(GAME).onSnapshot(snap=>{
   G=snap.exists?snap.data():null;if(!snap.metadata.fromCache)clearTimeout(timer);status='ready';
   if(G&&G.gid)subPlayers(G.gid);
+  setTimeout(scheduleAI,0);
   const ph=G?G.phase:'lobby';if(ph!==lastPhase){viewBoard=false;lastPhase=ph}
   const stp=G&&G.phase!=='lobby'?(G.step||0):-1;
   if(seenStep===null)seenStep=stp;
