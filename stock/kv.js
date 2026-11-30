@@ -81,7 +81,8 @@
   .kvbar input{width:7.5em;background:var(--board,#10302a);border:1px solid var(--line,rgba(241,238,228,.14));border-radius:4px;color:var(--chalk,#f1eee4);font:600 12px var(--f-mono,monospace);letter-spacing:.08em;padding:2px 6px;text-transform:uppercase}
   .kvbar input::placeholder{letter-spacing:0;font-family:var(--f-body,sans-serif);font-weight:400;color:rgba(241,238,228,.4);text-transform:none}
   .kvbar .kvgo{border:1px solid var(--line,rgba(241,238,228,.14));border-radius:4px;padding:2px 8px;background:var(--board-2,#163d35)}
-  .kvmsg{color:var(--red,#e8604a)}`;
+  .kvmsg{color:var(--red,#e8604a)}
+  @media (orientation:portrait),(max-width:760px){body.fluid .kvbar{display:none}}`;
   function bar() {
     const h = document.querySelector('.top>div:first-child'); if (!h || document.querySelector('.kvbar')) return;
     const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
