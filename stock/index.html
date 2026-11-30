@@ -212,6 +212,7 @@ h1{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1.05;
 .hh .rkn{font-family:var(--f-mono);font-size:14px;color:var(--amber);margin-right:6px}
 .ht{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:15px;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:2px}
 .hl2{display:flex;justify-content:space-between;gap:4px;white-space:nowrap}.hl2 b{font-family:var(--f-mono)}.hl2>span:last-child{font-family:var(--f-mono);font-size:12px}
+.hbtn{padding:3px 10px;font-size:12px;align-self:flex-start}body.fluid .rep .hbtn{align-self:center;font-size:12px;padding:3px 10px}
 .rki{cursor:pointer;border-radius:4px}.rki:hover{background:rgba(241,238,228,.06)}.rki.on{background:rgba(243,182,65,.14);box-shadow:inset 3px 0 0 var(--amber)}
 .ptabs{display:none}
 .rkrow[data-uid]{cursor:pointer}.rkrow[data-uid]:hover{background:var(--board-2)}
@@ -491,7 +492,7 @@ const grade=r=>GR.find(x=>r>=x[0])[1];
 const BLANK={phase:'lobby',gid:null,step:0,roster:[],watchers:[]};
 const blank=()=>({phase:'lobby',gid:Math.random().toString(36).slice(2,10),step:0,roster:[],watchers:[],rev:0});
 const fresh=name=>({name,cash:START,hold:zeros(),cost:zeros(),book:{},doneStep:-1});
-let mTab='trade',lastMine=null,lbTab='rank',seenStep=null,pendRank=null,watchLocal=false,db=null,U=null,room=null,me=null,owner=false,canWrite=null,local=false;
+let showHelp=false,mTab='trade',lastMine=null,lbTab='rank',seenStep=null,pendRank=null,watchLocal=false,db=null,U=null,room=null,me=null,owner=false,canWrite=null,local=false;
 let G=null,PL={},status='connecting',busy=false,peers=[],draft='',sel=-1,cur=null,armTimer=null,toastTimer=null,viewBoard=false,lastPhase=null,unsubP=null,subGid=null;
 const st=()=>G||BLANK;
 const ros=()=>st().roster||[];
@@ -679,7 +680,7 @@ const ro=new ResizeObserver(draw);ro.observe(fig);
 function renderRep(){
  const s=st(),k=kNow(),el=$('rep'),mine=seated(),my=myP(),n=ros().length,dc=doneCount();
  let head;
- if(!k)head=mine?`<strong>개막 전 · 첫 투자</strong><p>모든 구단 10,000원에서 출발합니다. 3·4월에 잘 나갈 팀을 사 두고 <b style="color:var(--chalk)">거래 완료</b>를 누르세요.</p><p><b style="color:var(--chalk)">평소보다 잘하면 오르고, 평소보다 못하면 내립니다.</b> 평소 = 그 팀의 지금까지 시즌 승률.<br>수익률 = (이번 달 승률 − 지금까지 승률) × 1.5<br>지금까지 .500 하던 팀이 이번 달 .700이면 +30%, .300이면 −30%. 3·4월은 .500이 기준이에요.</p><p>구단 이름을 누르면 차트에서 강조돼요.</p>`:`<strong>개막 전</strong><p>참가자들이 첫 투자를 하고 있어요. 모두 거래 완료를 누르면 3·4월 결과가 공개돼요.</p>`;
+ if(!k)head=mine?`<strong>개막 전 · 첫 투자</strong><button class="btn hbtn" type="button" data-act="help" aria-expanded="${showHelp}">${showHelp?'설명 접기':'설명 보기'}</button>`+(showHelp?`<p>모든 구단 10,000원에서 출발합니다. 3·4월에 잘 나갈 팀을 사 두고 <b style="color:var(--chalk)">거래 완료</b>를 누르세요.</p><p><b style="color:var(--chalk)">평소보다 잘하면 오르고, 평소보다 못하면 내립니다.</b> 평소 = 그 팀의 지금까지 시즌 승률.<br>수익률 = (이번 달 승률 − 지금까지 승률) × 1.5<br>지금까지 .500 하던 팀이 이번 달 .700이면 +30%, .300이면 −30%. 3·4월은 .500이 기준이에요.</p><p>구단 이름을 누르면 차트에서 강조돼요.</p>`:''):`<strong>개막 전</strong><p>참가자들이 첫 투자를 하고 있어요. 모두 거래 완료를 누르면 3·4월 결과가 공개돼요.</p>`;
  else{const ch=ORD.map(i=>({i,c:price[k][i]/price[k-1][i]-1}));
   let me2='';if(mine&&my){const h=phist(my,k),c=h[k]/h[k-1]-1;me2=`<div class="me">내 계좌<b class="${cls(c)}">${pct(c)}</b></div>`}
   head=`<strong>${P[k-1]} 결과</strong>${me2}<div class="rk">${ch.map(o=>`<div class="rki${sel===o.i?' on':''}" data-sel="${o.i}" role="button" tabindex="0" title="그래프에서 강조"><span><i class="dot" style="background:${T[o.i][1]}"></i>${T[o.i][0]}</span><span class="mono ${cls(o.c)}">${pct(o.c)}</span></div>`).join('')}</div>`}
@@ -816,7 +817,7 @@ $('lobbyView').addEventListener('input',e=>{if(e.target.id==='nm')draft=e.target
 $('lobbyView').addEventListener('keydown',e=>{if(e.target.id==='nm'&&e.key==='Enter'&&!busy)join()});
 $('lobbyView').addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||busy)return;const a=t.dataset.act;if(a==='join')join();else if(a==='watch')watch();else if(a==='unwatch')unwatch();else if(a==='leave')leave();else if(a==='start')start()});
 $('rep').addEventListener('keydown',e=>{const q=e.target.closest('[data-sel]');if(q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();q.click()}});
-$('rep').addEventListener('click',e=>{const q=e.target.closest('[data-sel]');if(q){const i=+q.dataset.sel;sel=sel===i?-1:i;renderRep();if(seated())renderBoard();draw();return}const t=e.target.closest('[data-act="adv"]');if(t&&!busy)tryAdvance(kNow())});
+$('rep').addEventListener('click',e=>{const q=e.target.closest('[data-sel]');if(q){const i=+q.dataset.sel;sel=sel===i?-1:i;renderRep();if(seated())renderBoard();draw();return}const h=e.target.closest('[data-act="help"]');if(h){showHelp=!showHelp;renderRep();requestAnimationFrame(draw);return}const t=e.target.closest('[data-act="adv"]');if(t&&!busy)tryAdvance(kNow())});
 $('undoBtn').addEventListener('click',undoTurn);
 $('ptabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 setTab('trade');
