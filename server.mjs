@@ -1,5 +1,6 @@
 // 1x1 MATCH — static game site server (no dependencies).
 // Serves index.html, auction/, blackwhite/ and keeps /api/health for the hosting platform's health check.
+import * as StockKv from './game-data/stock-kv.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
@@ -35,7 +36,7 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8'
 };
-const PUBLIC = ['index.html', 'auction', 'blackwhite', 'history', 'account', 'robots.txt', 'favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-ball.ico', 'icon-ball.svg', 'icon-ball-32.png', 'icon-ball-180.png', 'rules.js', 'slither', 'wallgo', 'wallgo1', 'owner', 'dg', 'freeplay.js', 'heavy13', 'play', 'pv.js', 'support', 'rallypick.js', 'coin.js', 'fx.js'];
+const PUBLIC = ['index.html', 'auction', 'blackwhite', 'history', 'account', 'robots.txt', 'favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-ball.ico', 'icon-ball.svg', 'icon-ball-32.png', 'icon-ball-180.png', 'rules.js', 'slither', 'wallgo', 'wallgo1', 'owner', 'dg', 'freeplay.js', 'heavy13', 'play', 'pv.js', 'support', 'rallypick.js', 'coin.js', 'fx.js', 'stock'];
 
 async function resolveFile(urlPath) {
   let p = decodeURIComponent(urlPath.split('?')[0]);
@@ -304,6 +305,19 @@ async function duelApi(req, res, path, url) {
   }
 }
 
+// KBO 주식시장(아티팩트판) 문서 저장소: GET /api/stock/ABCD?v=N (바뀌면 바로, 아니면 기다렸다 돌려줌) · POST /api/stock/ABCD {op,path,...}
+async function stockApi(req, res, path, url) {
+  const m = path.match(/^\/api\/stock\/([A-Z0-9]{4,8})$/);
+  if (!m) return json(res, 404, { error: '없는 주소예요.' });
+  try {
+    if (req.method === 'GET') return json(res, 200, await StockKv.snap(m[1], url.searchParams.get('v'), res));
+    if (req.method === 'POST') return json(res, 200, StockKv.op(m[1], await readJson(req)));
+    return json(res, 405, { error: '안 되는 요청이에요.' });
+  } catch (e) {
+    return e instanceof StockKv.KvError ? json(res, 400, { error: e.message }) : (console.error(e), json(res, 500, { error: '서버 오류가 났어요.' }));
+  }
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://x');
   const path = url.pathname;
@@ -318,6 +332,7 @@ createServer(async (req, res) => {
   if (path.startsWith('/api/h13/')) return h13Api(req, res, path, url);
   if (path === '/api/duel' || path.startsWith('/api/duel/')) return duelApi(req, res, path, url);
   if (path.startsWith('/api/wallgo/')) return wallgoApi(req, res, path, url);
+  if (path.startsWith('/api/stock/')) return stockApi(req, res, path, url);
   if (path === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
