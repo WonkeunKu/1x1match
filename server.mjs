@@ -310,6 +310,7 @@ async function stockApi(req, res, path, url) {
   const m = path.match(/^\/api\/stock\/([A-Z0-9]{4,8})$/);
   if (!m) return json(res, 404, { error: '없는 주소예요.' });
   try {
+    if (req.method === 'GET' && url.searchParams.has('peek')) return json(res, 200, { exists: StockKv.exists(m[1]) });
     if (req.method === 'GET') return json(res, 200, await StockKv.snap(m[1], url.searchParams.get('v'), res));
     if (req.method === 'POST') return json(res, 200, StockKv.op(m[1], await readJson(req)));
     return json(res, 405, { error: '안 되는 요청이에요.' });

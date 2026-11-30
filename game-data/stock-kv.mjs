@@ -25,6 +25,8 @@ setInterval(sweep, 600e3).unref?.();
 
 function bump(r) { r.v++; for (const w of r.waits) w(); r.waits.clear(); }
 
+export function exists(code) { return okCode(code) && ROOMS.has(code); }
+
 export function snap(code, since, res) {
   const r = room(code, true);
   const out = () => ({ v: r.v, docs: r.docs });

@@ -76,12 +76,17 @@
   .kvbar a,.kvbar button{color:inherit;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none}
   .kvbar a:hover,.kvbar button:hover{color:var(--chalk,#f1eee4)}
   .kvbar b{font-family:var(--f-mono,monospace);color:var(--amber,#f3b641);letter-spacing:.08em}
-  .kvbar .sep{opacity:.4}`;
+  .kvbar .sep{opacity:.4}
+  .kvjoin{display:inline-flex;align-items:center;gap:4px}
+  .kvbar input{width:7.5em;background:var(--board,#10302a);border:1px solid var(--line,rgba(241,238,228,.14));border-radius:4px;color:var(--chalk,#f1eee4);font:600 12px var(--f-mono,monospace);letter-spacing:.08em;padding:2px 6px;text-transform:uppercase}
+  .kvbar input::placeholder{letter-spacing:0;font-family:var(--f-body,sans-serif);font-weight:400;color:rgba(241,238,228,.4);text-transform:none}
+  .kvbar .kvgo{border:1px solid var(--line,rgba(241,238,228,.14));border-radius:4px;padding:2px 8px;background:var(--board-2,#163d35)}
+  .kvmsg{color:var(--red,#e8604a)}`;
   function bar() {
     const h = document.querySelector('.top>div:first-child'); if (!h || document.querySelector('.kvbar')) return;
     const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
     const d = document.createElement('div'); d.className = 'kvbar';
-    d.innerHTML = `<a href="/#baseball">← 홈</a><span class="sep">·</span><span>방 <b>${code}</b></span><span class="sep">·</span><button type="button" id="kvCopy">초대 링크 복사</button><span class="sep">·</span><button type="button" id="kvNew">새 방</button>`;
+    d.innerHTML = `<a href="/#baseball">← 홈</a><span class="sep">·</span><span>방 <b>${code}</b></span><span class="sep">·</span><button type="button" id="kvCopy">초대 링크 복사</button><span class="sep">·</span><button type="button" id="kvNew">새 방</button><span class="sep">·</span><form class="kvjoin" id="kvJoin" autocomplete="off"><input id="kvCode" maxlength="8" placeholder="초대 코드 입력" aria-label="초대 코드" inputmode="text" autocapitalize="characters" spellcheck="false"><button type="submit" class="kvgo">입장</button><span class="kvmsg" id="kvMsg" aria-live="polite"></span></form>`;
     h.appendChild(d);
     const link = location.origin + location.pathname + '?r=' + code;
     d.querySelector('#kvCopy').onclick = async e => {
@@ -90,6 +95,18 @@
       catch (x) { prompt('이 주소를 친구에게 보내 주세요', link); }
       setTimeout(() => b.textContent = '초대 링크 복사', 1800);
     };
+    d.querySelector('#kvJoin').onsubmit = async e => {
+      e.preventDefault();
+      const c = d.querySelector('#kvCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), msg = d.querySelector('#kvMsg');
+      if (!/^[A-Z0-9]{4,8}$/.test(c)) { msg.textContent = '코드를 확인해 주세요'; return; }
+      if (c === code) { msg.textContent = '지금 이 방이에요'; return; }
+      try {
+        const j = await (await fetch('/api/stock/' + c + '?peek=1', { cache: 'no-store' })).json();
+        if (!j.exists) { msg.textContent = '없는 방이에요'; return; }
+      } catch (x) { msg.textContent = '연결을 확인해 주세요'; return; }
+      location.href = location.pathname + '?r=' + c;
+    };
+    d.querySelector('#kvCode').oninput = () => { d.querySelector('#kvMsg').textContent = ''; };
     d.querySelector('#kvNew').onclick = () => { location.href = location.pathname + '?r=' + gen(); };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bar); else bar();
