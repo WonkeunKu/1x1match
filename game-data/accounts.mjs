@@ -31,7 +31,7 @@ const isAdminPhone = p => ADMIN_PHONES.includes(phoneDigits(p));
 // 대표 계정: 회원 목록·접속 기록을 볼 수 있음
 const OWNER_PHONES = (process.env.OWNER_PHONES || '01073343125').split(',').map(phoneDigits).filter(Boolean);
 const isOwnerPhone = p => OWNER_PHONES.includes(phoneDigits(p));
-const EVENT_GAMES = ['_login', '_visit', '_pv', '_free', '_chal', '_chalrec', '_inq']; // match_history 에 같이 저장하는 접속 기록 (경기 기록 목록에서는 뺌)
+const EVENT_GAMES = ['_login', '_visit', '_pv', '_free', '_chal', '_chalrec', '_inq', '_dstock']; // match_history 에 같이 저장하는 접속 기록 (경기 기록 목록에서는 뺌)
 
 /* ---------- storage ---------- */
 async function sb(path, opts = {}) {
@@ -323,7 +323,7 @@ export async function logPageView(vid, user, page, device, region) {
 /* ---------- 비회원 무료 1판 (게임마다) ----------
    비회원은 브라우저 번호(vid)마다 게임별로 한 판(playId 하나)만 무료. 같은 판을 이어서 하는 건 계속 허용.
    기록은 match_history 에 '_free' 로 남김 (개인정보 없음). */
-export const FREE_GAMES = ['auction', 'auction-ai', 'blackwhite', 'blackwhite-online', 'slither', 'wallgo1', 'wallgo', 'heavy13', 'horse', 'mines', 'dinner', 'twelve', 'colorturn', 'gradation', 'hitstay', 'cardjanggi', 'colorlink', 'signal', 'pointomok', 'stock', 'rectcount', 'cubecount', 'flags', 'mempoker', 'roulette', 'piggy', 'hilo'];
+export const FREE_GAMES = ['auction', 'auction-ai', 'blackwhite', 'blackwhite-online', 'slither', 'wallgo1', 'wallgo', 'heavy13', 'horse', 'mines', 'dinner', 'twelve', 'colorturn', 'gradation', 'hitstay', 'cardjanggi', 'colorlink', 'signal', 'pointomok', 'stock', 'rectcount', 'cubecount', 'flags', 'mempoker', 'roulette', 'piggy', 'hilo', 'dstock'];
 const freeCache = new Map(); // vid|game -> playId
 export async function freePlay(vid, game, playId) {
   if (ACCOUNTS_DISABLED) return { ok: true };
@@ -518,6 +518,67 @@ export async function recordChallenge(user, code, status, time) {
   await insertRow({ user_id: user.id, game: '_chalrec', mode: 'event', level: null, result: { code: c.code, status, time } });
   await addHistory(user.id, { game: 'slither', mode: 'challenge', level: null, size: c.n, result: status, time, diff: c.diff, clues: c.clues, code: c.code });
   return true;
+}
+
+/* ---------- 선수 주식 매일 시세: 회원 순위 ----------
+   한 사람당 한 줄(match_history '_dstock'). 화면이 진행할 때마다 지금 자산을 보내오면 메모리에 바로 반영하고,
+   DB에는 한 사람당 2초에 한 번만 씀(빠르게 날짜를 넘겨도 요청이 몰리지 않게). */
+const dstock = new Map(); // user_id -> { day, total, div, at }
+let dstockReady = null;
+function dstockLoad() {
+  if (!dstockReady) dstockReady = (async () => {
+    const rows = usingSupabase
+      ? await sb('match_history?select=user_id,result,played_at&game=eq._dstock&order=played_at.desc&limit=5000')
+      : (await fdb()).history.filter(h => h.game === '_dstock').sort((a, b) => b.id - a.id);
+    for (const r of rows) {
+      const id = Number(r.user_id), x = r.result || {};
+      if (id && !dstock.has(id)) dstock.set(id, { day: Number(x.day) || 0, total: Number(x.total) || 0, div: Number(x.div) || 0, at: Date.parse(r.played_at) || 0 });
+    }
+  })().catch(e => { dstockReady = null; throw e; });
+  return dstockReady;
+}
+const dsTimers = new Map(), dsChain = new Map();
+async function dstockWrite(id) {
+  const cur = dstock.get(id); if (!cur) return;
+  const result = { day: cur.day, total: cur.total, div: cur.div }, at = new Date(cur.at).toISOString();
+  try {
+    if (usingSupabase) {
+      const upd = await sb(`match_history?game=eq._dstock&user_id=eq.${id}`, { method: 'PATCH', body: { result, played_at: at } });
+      if (!upd || !upd.length) await sb('match_history', { method: 'POST', body: { user_id: id, game: '_dstock', mode: 'event', level: null, result, played_at: at }, prefer: 'return=minimal' });
+    } else {
+      const db = await fdb(), old = db.history.find(h => h.game === '_dstock' && Number(h.user_id) === id);
+      if (old) { old.result = result; old.played_at = at; }
+      else db.history.push({ id: ++db.seq, played_at: at, user_id: id, game: '_dstock', mode: 'event', level: null, result });
+      await fsave();
+    }
+  } catch (e) { console.error('dstock save failed', e.message); }
+}
+export async function dstockSave(user, b) {
+  if (!user) fail('로그인하면 순위에 올라가요.', null, 401);
+  if (ACCOUNTS_DISABLED) return { ok: false };
+  const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
+  await dstockLoad();
+  const id = Number(user.id);
+  dstock.set(id, { day: int(b.day, 0, 158), total: int(b.total, 0, 1e10), div: int(b.div, 0, 1e9), at: Date.now() });
+  if (!dsTimers.has(id)) dsTimers.set(id, setTimeout(() => {
+    dsTimers.delete(id);
+    const next = (dsChain.get(id) || Promise.resolve()).then(() => dstockWrite(id));
+    dsChain.set(id, next); next.then(() => { if (dsChain.get(id) === next) dsChain.delete(id); });
+  }, 2000));
+  return { ok: true };
+}
+let dsNames = { at: 0, map: new Map(), asked: new Set() };
+export async function dstockBoard(user) {
+  await dstockLoad();
+  const ids = [...dstock.keys()];
+  if (Date.now() - dsNames.at > 5 * 60e3 || ids.some(id => !dsNames.asked.has(id))) dsNames = { at: Date.now(), map: await namesOf(ids), asked: new Set(ids) };
+  const me = user ? Number(user.id) : null;
+  const all = ids.filter(id => dsNames.map.has(id)).map(id => { const r = dstock.get(id); return { name: dsNames.map.get(id), day: r.day, total: r.total, div: r.div, at: r.at, me: id === me }; })
+    .sort((a, b) => b.total - a.total || a.at - b.at);
+  all.forEach((r, i) => { r.rank = i + 1; delete r.at; });
+  const top = all.slice(0, 200), mine = all.find(r => r.me);
+  if (mine && mine.rank > 200) top.push(mine);
+  return { count: all.length, rows: top, login: !!user, nickname: user ? user.nickname : null };
 }
 
 /* ---------- history ---------- */

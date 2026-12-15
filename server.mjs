@@ -99,7 +99,7 @@ function pageName(p) {
   if (p === '/' || p === '/index.html') return '홈';
   const rp = /^\/out\/rallypick\/([a-z-]+)$/.exec(p); // 야구 게임에서 랠리픽 배너를 누른 기록
   if (rp) { const spots = { home: '홈 야구 폴더', auction: '연봉 경매', 'auction-ai': '연봉 경매 AI', blackwhite: '흑과 백 AI', 'blackwhite-online': '흑과 백 온라인' }; return spots[rp[1]] ? '→ 랠리픽 이동 (' + spots[rp[1]] + ')' : null; }
-  const map = [['/auction/ai', '연봉 경매 AI'], ['/auction', '연봉 경매'], ['/blackwhite/online', '흑과 백 온라인'], ['/blackwhite', '흑과 백 AI'], ['/slither', '슬리더링크'], ['/wallgo1', '벽바둑 Ⅰ'], ['/wallgo', '벽바둑 Ⅱ'], ['/heavy13', '무거운 13'], ['/play', '데스게임 공개 게임'], ['/history', '경기 기록'], ['/account', '로그인·계정'], ['/support', '고객 문의']];
+  const map = [['/auction/ai', '연봉 경매 AI'], ['/auction', '연봉 경매'], ['/blackwhite/online', '흑과 백 온라인'], ['/blackwhite', '흑과 백 AI'], ['/slither', '슬리더링크'], ['/wallgo1', '벽바둑 Ⅰ'], ['/wallgo', '벽바둑 Ⅱ'], ['/heavy13', '무거운 13'], ['/stock/daily', '선수 주식 매일 시세'], ['/play', '데스게임 공개 게임'], ['/history', '경기 기록'], ['/account', '로그인·계정'], ['/support', '고객 문의']];
   const m = map.find(([k]) => p === k || p.startsWith(k + '/'));
   return m ? m[1] : null;
 }
@@ -320,6 +320,20 @@ async function stockApi(req, res, path, url) {
   }
 }
 
+// 선수 주식 매일 시세 회원 순위: GET /api/dstock/ranks (누구나 봄) · POST /api/dstock/rank {day,total,div} (로그인한 회원만)
+async function dstockApi(req, res, path) {
+  try {
+    const user = Accounts.userFromReq(req);
+    if (path === '/api/dstock/ranks' && req.method === 'GET') return json(res, 200, await Accounts.dstockBoard(user));
+    if (path === '/api/dstock/rank' && req.method === 'POST') return json(res, 200, await Accounts.dstockSave(user, await readJson(req)));
+    return json(res, 404, { error: '없는 주소예요.' });
+  } catch (e) {
+    if (e instanceof Accounts.AuthError) return json(res, e.status, { error: e.message });
+    console.error(e);
+    return json(res, 500, { error: '서버 오류가 났어요.' });
+  }
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://x');
   const path = url.pathname;
@@ -335,6 +349,7 @@ createServer(async (req, res) => {
   if (path === '/api/duel' || path.startsWith('/api/duel/')) return duelApi(req, res, path, url);
   if (path.startsWith('/api/wallgo/')) return wallgoApi(req, res, path, url);
   if (path.startsWith('/api/stock/')) return stockApi(req, res, path, url);
+  if (path.startsWith('/api/dstock/')) return dstockApi(req, res, path);
   if (path === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
@@ -354,14 +369,15 @@ createServer(async (req, res) => {
     if (!ok) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.end('페이지를 찾을 수 없어요.'); return; }
     if (path === '/owner') { res.writeHead(301, { location: '/owner/' }); res.end(); return; }
   }
-  // 새로 추가한 게임(바그찰·데스게임)은 공개 전이라 대표·관리자 계정만 열림. 다른 사람에게는 없는 페이지
-  if (path === '/dg' || path.startsWith('/dg/')) {
+  // 새로 추가한 게임(바그찰·데스게임, 선수 주식 매일 시세)은 공개 전이라 대표·관리자 계정만 열림. 다른 사람에게는 없는 페이지
+  const gated = ['/dg', '/stock/daily'].find(b => path === b || path.startsWith(b + '/'));
+  if (gated) {
     let ok = false;
     try { const u = await Accounts.refreshAdmin(Accounts.userFromReq(req)); ok = !!(u && (u.admin || u.owner)); } catch (e) { console.error(e); }
     if (!ok) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.end('페이지를 찾을 수 없어요.'); return; }
-    if (path === '/dg') { res.writeHead(301, { location: '/dg/' }); res.end(); return; }
+    if (path === gated) { res.writeHead(301, { location: gated + '/' }); res.end(); return; }
   }
-  const adminPage = path === '/owner/' || path.startsWith('/owner/') || path.startsWith('/dg/');
+  const adminPage = path === '/owner/' || path.startsWith('/owner/') || !!gated;
   if (['/slither', '/wallgo', '/wallgo1', '/blackwhite', '/auction/online', '/blackwhite/online', '/auction/ai', '/history', '/account'].includes(path)) {
     res.writeHead(301, { location: path + '/' });
     res.end();
