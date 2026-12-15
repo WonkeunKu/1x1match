@@ -1,6 +1,7 @@
 // 1x1 MATCH — static game site server (no dependencies).
 // Serves index.html, auction/, blackwhite/ and keeps /api/health for the hosting platform's health check.
 import * as StockKv from './game-data/stock-kv.mjs';
+import * as Market from './game-data/dstock-market.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
@@ -320,17 +321,25 @@ async function stockApi(req, res, path, url) {
   }
 }
 
-// 선수 주식 매일 시세 회원 순위: GET /api/dstock/ranks (누구나 봄) · POST /api/dstock/rank {day,total,div} (로그인한 회원만)
+// 선수 주식 매일 시세(실시간 시장): GET /api/dstock/data (지금 날짜까지 시세) · GET /api/dstock/account · POST /api/dstock/order {key,side,q,day} · GET /api/dstock/ranks
 async function dstockApi(req, res, path) {
   try {
     const user = Accounts.userFromReq(req);
-    if (path === '/api/dstock/ranks' && req.method === 'GET') return json(res, 200, await Accounts.dstockBoard(user));
-    if (path === '/api/dstock/rank' && req.method === 'POST') return json(res, 200, await Accounts.dstockSave(user, await readJson(req)));
+    if (path === '/api/dstock/data' && req.method === 'GET') {
+      const d = Market.data();
+      const h = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', etag: d.etag, vary: 'accept-encoding' };
+      if (req.headers['if-none-match'] === d.etag) { res.writeHead(304, h); res.end(); return; }
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, Object.assign(h, { 'content-encoding': 'gzip' })); res.end(d.gz); return; }
+      res.writeHead(200, h); res.end(d.json); return;
+    }
+    if (path === '/api/dstock/account' && req.method === 'GET') return json(res, 200, await Market.account(user));
+    if (path === '/api/dstock/order' && req.method === 'POST') return json(res, 200, await Market.order(user, await readJson(req)));
+    if (path === '/api/dstock/ranks' && req.method === 'GET') return json(res, 200, await Market.ranking(user));
     return json(res, 404, { error: '없는 주소예요.' });
   } catch (e) {
-    if (e instanceof Accounts.AuthError) return json(res, e.status, { error: e.message });
+    if (e instanceof Market.MarketError) return json(res, 400, Object.assign({ error: e.message }, e.extra));
     console.error(e);
-    return json(res, 500, { error: '서버 오류가 났어요.' });
+    return json(res, 500, { error: '서버 오류가 났어요. 잠시 뒤 다시 해 주세요.' });
   }
 }
 

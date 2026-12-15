@@ -7,7 +7,7 @@
 - `/auction/ai/` 연봉 블라인드 경매 (AI 대전, 나 + AI 3명)
 - `/blackwhite/online/` 9이닝 홈런 흑과 백 (온라인 1:1, 사람 대전)
 - `/blackwhite/` 9이닝 홈런 흑과 백 (AI 대전)
-- `/stock/daily/` KBO 선수 주식 · 매일 시세 (혼자 하기, 회원 순위 `/api/dstock/ranks`)
+- `/stock/daily/` KBO 선수 주식 · 매일 시세 (실시간 시장: 2026-12-25 04시 개장, 실제 8시간 = 시즌 하루, 매일 4·12·20시 주가 발표. 서버 `game-data/dstock-market.mjs`, 시세 원본 `game-data/dstock-data.json`은 공개 폴더 밖. 점검용 환경변수 `DSTOCK_OPEN_AT`, `DSTOCK_DAY_MS`)
 
 ## Start
 

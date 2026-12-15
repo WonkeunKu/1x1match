@@ -4,11 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KBO 선수 주식 · 매일 시세 · 1x1 MATCH</title>
-<meta name="description" content="KBO 선수 529명을 주식처럼 사고파는 시즌 게임. 주가는 랠리픽 앱의 2026 시즌 선수 연봉 추이를 그대로 따라요.">
+<meta name="description" content="KBO 선수 529명을 주식처럼 사고파는 실시간 시장. 2026 시즌을 3배속으로 다시 틀어, 매일 4시·12시·20시에 랠리픽 연봉대로 새 주가가 나와요.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="/pv.js?v=1" defer></script>
-<script src="/freeplay.js?v=1"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{color-scheme:light dark;
@@ -39,6 +38,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 a.ib{color:var(--ink);text-decoration:none}
 .home{font-size:24px;line-height:1;padding-bottom:3px}
 @media(max-width:460px){.home{display:none}}
+@media(max-width:380px){.logo{font-size:15.5px}.date{font-size:15px}.date small{font-size:11.5px}.pill{padding:0 9px}.tb{gap:6px;padding:10px 12px}}
+#bNext{font-variant-numeric:tabular-nums}
 /* layout */
 .app{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:16px;align-items:start}
 @media(max-width:979px){.app{grid-template-columns:minmax(0,1fr)}}
@@ -81,6 +82,7 @@ a.ib{color:var(--ink);text-decoration:none}
 .search input{width:100%;min-height:46px;border-radius:12px;border:0;background:var(--card2);padding:0 40px 0 40px;font-size:16px}
 .search::before{content:"";position:absolute;left:14px;top:50%;width:14px;height:14px;margin-top:-9px;border:2px solid var(--sub);border-radius:50%}
 .search::after{content:"";position:absolute;left:27px;top:50%;width:7px;height:2px;margin-top:5px;background:var(--sub);transform:rotate(45deg)}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .search .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;color:var(--sub);font-size:18px;display:none}
 .search.has .x{display:block}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
@@ -142,6 +144,7 @@ a.ib{color:var(--ink);text-decoration:none}
 .cta button{min-height:52px;border-radius:14px;font-weight:700;font-size:17px;color:#fff}
 .cta .s{background:var(--dn)}.cta .b{background:var(--up)}
 .cta button:disabled{opacity:.35;cursor:default}
+.ctanote{grid-column:1/-1;text-align:center;font-size:13.5px;color:var(--sub);margin:-2px 0 2px}
 @media(max-width:979px){
  .right{position:fixed;inset:0;z-index:40;max-height:none;border-radius:0;top:0;transform:translateX(100%);transition:transform .22s ease;padding-top:8px}
  .right.open{transform:none}
@@ -171,6 +174,9 @@ a.ib{color:var(--ink);text-decoration:none}
 .sum .tot b{font-size:19px}
 .go{width:100%;min-height:54px;border-radius:14px;font-weight:700;font-size:17px;color:#fff;background:var(--up)}
 .go.s{background:var(--dn)}
+.go.acc{background:var(--acc)}
+a.go,a.close{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff}
+a.close{color:var(--ink)}
 .go:disabled{opacity:.35;cursor:default}
 .err{color:var(--up);font-size:14px;min-height:20px;margin-top:8px}
 .rules p,.rules li{font-size:15px}
@@ -197,17 +203,13 @@ a.ib{color:var(--ink);text-decoration:none}
     <div class="logo">야구<span>주식</span></div>
     <div class="clock">
       <div class="date"><span id="dDate">개장 전</span><small id="dSub">랠리픽 연봉 기준 시가</small></div>
-      <button class="pill pri" id="bNext">다음 경기일</button>
+      <button class="pill" id="bNext" aria-label="다음 주가 발표까지 남은 시간 · 누르면 시장 시계 안내" title="다음 주가 발표까지 남은 시간">&nbsp;</button>
       <div class="menu">
         <button class="ib" id="bMenu" aria-label="더보기" aria-haspopup="true">⋯</button>
         <div class="pop" id="pop">
-          <button id="bWeek">일주일 넘기기</button>
-          <button id="bMonth">한 달 넘기기</button>
-          <button id="bEnd">시즌 끝까지</button>
-          <button id="bRules">주가 계산 방식</button>
-          <button id="bReset">처음부터 다시</button>
+          <button id="bRules">게임 규칙 · 시장 시계</button>
           <hr>
-          <a id="bAcct" href="/account/?next=%2Fstock%2Fdaily%2F">로그인하고 순위 참가</a>
+          <a id="bAcct" href="/account/?next=%2Fstock%2Fdaily%2F">로그인하고 참가하기</a>
           <a href="/#baseball">1x1 MATCH 야구 게임</a>
         </div>
       </div>
@@ -218,17 +220,29 @@ a.ib{color:var(--ink);text-decoration:none}
 
 <div class="dim" id="dimOrder"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="oTitle" id="order"></div></div>
 <div class="dim" id="dimRules"><div class="sheet rules" role="dialog" aria-modal="true" aria-labelledby="rTitle">
-  <h2 id="rTitle">주가 계산 방식</h2>
-  <p class="s">주가는 랠리픽 앱 선수 상세의 '2026 시즌 연봉 추이' 그래프를 그대로 옮긴 값이에요. 별도 계산은 하지 않습니다.</p>
+  <h2 id="rTitle">게임 규칙</h2>
+  <p class="s">2026 정규시즌을 3배속으로 다시 틀어요. 모든 참가자가 같은 시장 시계를 써요.</p>
   <ul>
-    <li><b>주가 = 랠리픽 연봉 × 10원</b>: 앱에서 연봉 883이면 주가 8,830원이에요.</li>
-    <li><b>시가</b>: 랠리픽 연봉 기록이 시작되는 4월 17일 직전의 연봉이에요. 개막(3월 28일)부터 4월 16일까지는 이 가격이 유지돼요.</li>
-    <li><b>매일 변동</b>: 각 경기일 장 마감 가격은 그날 기준 랠리픽 연봉이에요. 경기에 안 나온 날에도 연봉이 바뀌면 주가도 움직여요.</li>
-    <li><b>배당금</b>: 6경기일마다(약 1주) 결산해요. 그 6경기일 종가가 모두 9,000원 이상인 종목을 구간 시작부터 결산일까지 계속 보유했다면 1주당 150원을 현금으로 줘요. 구간 중간에 산 주식은 다음 구간부터, 판 만큼은 바로 대상에서 빠져요.</li>
-    <li><b>랠리픽 점수</b>: 목록과 상세에 보이는 그날 랠리픽 점수는 참고용이에요. 주가는 연봉만 따라가요.</li>
+    <li><b>시장 시계</b>: <b id="rOpen">12월 25일 (금) 4시</b>에 개장해요. 매일 4시·12시·20시에 시즌 하루씩(경기가 없는 날 포함 199일) 장이 마감되고 새 주가가 나와요. <b id="rEnd">2027년 3월 1일 12시</b>에 10월 12일 장으로 끝나요.</li>
+    <li><b>주가 = 랠리픽 연봉 × 10원</b>: 랠리픽 앱 선수 상세의 '2026 시즌 연봉 추이'를 그대로 옮겼어요. 연봉 883이면 주가 8,830원이에요.</li>
+    <li><b>시가</b>: 연봉 기록이 시작되는 4월 17일 직전의 연봉이에요. 3월 28일부터 4월 16일까지는 이 가격이 유지돼요.</li>
+    <li><b>매매</b>: 지금 가격으로 바로 사고팔아요. 1주 단위, 수수료 없음. 주가가 새로 나오면 그 가격으로 바뀌어요.</li>
+    <li><b>배당금</b>: 시즌 6일(실제 2일)마다 결산해요. 그 6일 종가가 모두 9,000원 이상인 종목을 구간 시작부터 결산일까지 계속 들고 있었다면 1주당 150원을 현금으로 줘요. 구간 중간에 산 주식은 다음 구간부터, 판 만큼은 바로 대상에서 빠져요.</li>
+    <li><b>순위</b>: 총자산(현금 + 보유 주식 평가금액) 순이에요. 모두 같은 날짜 기준으로 비교해요.</li>
+    <li><b>참가</b>: 1x1 MATCH 회원이면 처음 들어올 때 30만 원 계좌가 열려요. 늦게 들어와도 시작 자금은 같아요. 로그인하지 않으면 시세만 볼 수 있어요.</li>
+    <li><b>랠리픽 점수</b>: 목록과 상세의 그날 랠리픽 점수는 참고용이에요. 주가는 연봉만 따라가요.</li>
   </ul>
-  <p class="s">기록: 랠리픽 DB의 선수별 일자 연봉 이력과 2026 KBO 정규시즌 경기 기록(3월 28일~10월 12일, 158개 경기일). 연봉 이력이 있는 선수 529명. 시작 자금 30만 원, 수수료 없음.</p>
+  <p class="s">기록: 랠리픽 DB의 선수별 일자 연봉 이력과 2026 KBO 정규시즌 경기 기록(3월 28일~10월 12일). 연봉 이력이 있는 선수 529명.</p>
   <button class="close" data-close>닫기</button>
+</div></div>
+<div class="dim" id="dimLogin"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lTitle">
+  <h2 id="lTitle">로그인하고 참가하기</h2>
+  <p class="s">1x1 MATCH 회원이면 30만 원 계좌가 열리고, 사고판 결과로 순위에 올라가요. 회원가입은 1분이면 끝나요.</p>
+  <div style="display:grid;gap:8px;margin-top:16px">
+    <a class="go acc" href="/account/?next=%2Fstock%2Fdaily%2F">로그인</a>
+    <a class="close" style="margin-top:0" href="/account/?tab=signup&amp;next=%2Fstock%2Fdaily%2F">회원가입</a>
+  </div>
+  <button class="close" data-close>시세만 볼게요</button>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -241,7 +255,7 @@ const TEAM={doosan:['두산','#4b5a9e'],hanhwa:['한화','#f37321'],kia:['KIA','
 const TEAMS=Object.keys(TEAM);
 const POS={C:'포수','1B':'1루수','2B':'2루수','3B':'3루수',SS:'유격수',OF:'외야수',DH:'지명타자',SP:'선발',CL:'마무리',RP:'불펜'};
 const BPOS=['C','1B','2B','3B','SS','OF','DH'],PPOS=['SP','CL','RP'];
-const DIV=150,DLINE=9000,DP=6,START=300000,KEY='kbo-daily-stock-v6',PAGE=50;
+const DIV=150,DLINE=9000,DP=6,START=300000,KEY='kbo-dstock-live-watch',PAGE=50;
 const CH='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const cho=s=>[...s].map(c=>{const k=c.charCodeAt(0)-0xAC00;return k>=0&&k<11172?CH[Math.floor(k/588)]:c}).join('');
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
@@ -249,61 +263,61 @@ const sgn=n=>n>0?'+':n<0?'−':'';
 const pct=r=>sgn(r)+Math.abs(r*100).toFixed(2)+'%';
 const cls=r=>r>0.00005?'up':r<-0.00005?'dn':'fl';
 const WD='일월화수목금토';
-let DATES,TEAMRES,N,S,byKey,IDX;
+let DATES,TEAMRES,N,S,byKey,IDX,GAMEDAY,DK=0;
 const dl=i=>{const m=+DATES[i].slice(0,2),d=+DATES[i].slice(2);return `${m}월 ${d}일 (${WD[new Date(2026,m-1,d).getDay()]})`};
 const sd=i=>`${+DATES[i].slice(0,2)}.${+DATES[i].slice(2)}`;
 
 let st;
 const ui={tab:'all',q:'',kind:'all',pos:'all',team:'all',sort:'chg',dir:-1,today:false,shown:PAGE,sel:null,mv:'up',range:0,otype:'b'};
-const newPid=()=>window.FreePlay?FreePlay.newId():Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-function fresh(){return {day:0,cash:START,hold:{},log:[],watch:[],divSum:0,pid:newPid()}}
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v.day==='number'&&v.day>=0&&v.day<=N&&v.hold){v.watch=v.watch||[];if(!v.pid)v.pid=newPid();return v}}catch(e){}const f=fresh();try{const o=JSON.parse(localStorage.getItem('kbo-daily-stock-v5'));if(o&&Array.isArray(o.watch))f.watch=o.watch}catch(e){}return f}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}pushRank()}
-/* 비회원은 한 판(처음부터 다시 누르기 전까지)만 로그인 없이. 날짜를 넘기거나 사고팔 때 확인 */
-let freeOk=false;
-async function canPlay(){if(freeOk||!window.FreePlay)return true;const ok=await FreePlay.ok('dstock',st.pid);if(ok)freeOk=true;return ok}
-/* ---------- 순위 (1x1 MATCH 회원) ---------- */
-let RANKS=null,RANKN=0,rankState='loading',pushT=null,lastPush='',LOGIN=false,NICK='';
-function myTotal(){return st.cash+stockVal()}
-function pushRank(){
-  if(!LOGIN||!S)return;clearTimeout(pushT);
-  pushT=setTimeout(()=>{const row={day:st.day,total:Math.round(myTotal()),div:Math.round(st.divSum||0)};
-    const sig=row.day+'|'+row.total+'|'+row.div;if(sig===lastPush)return;lastPush=sig;
-    fetch('/api/dstock/rank',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(row)})
-      .then(r=>{if(!r.ok)throw new Error(r.status);if(ui.tab==='rank')loadRanks()}).catch(()=>{lastPush=''})},800);
+/* ---------- 실시간 시장: 시계·계좌·주문은 서버가 맡음 ---------- */
+let CLK=null,OFF=0,LOGIN=false,NICK='',tickT=null,loading=false;
+const now=()=>Date.now()+OFF;
+const kst=t=>new Date(t+9*3600e3);
+const hm=t=>{const d=kst(t);return `${d.getUTCHours()}시${d.getUTCMinutes()?` ${d.getUTCMinutes()}분`:''}`};
+const kday=(t,y)=>{const d=kst(t);return `${y?d.getUTCFullYear()+'년 ':''}${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 (${WD[d.getUTCDay()]})`};
+const p2=n=>String(n).padStart(2,'0');
+const left=ms=>{const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`D-${d+(h||m?1:0)}`:h?`${h}:${p2(m)}:${p2(s%60)}`:`${m}:${p2(s%60)}`};
+const canTrade=()=>!!(CLK&&CLK.open&&!CLK.ended);
+function setClock(c){if(c){CLK=c;OFF=c.now-Date.now()}}
+function loadWatch(){try{const w=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(w))return w}catch(e){}return []}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st.watch))}catch(e){}}
+function setAcct(a){if(!a)return;st.cash=a.cash;st.hold=a.hold||{};st.divSum=a.div||0;st.log=a.log||[];for(const k in st.hold)if(!byKey[k])delete st.hold[k]}
+async function api(path,opt){const r=await fetch(path,Object.assign({cache:'no-store'},opt||{}));const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'연결을 확인해 주세요.');e.j=j;throw e}return j}
+function openLogin(){$('dimLogin').classList.add('on')}
+function acctMenu(){const a=$('bAcct');if(LOGIN){a.textContent=`${NICK}님 · 내 정보`;a.href='/account/'}}
+function tickText(){
+  const b=$('bNext');if(!CLK)return;
+  b.textContent=CLK.ended?'시즌 종료':CLK.open?left(CLK.nextAt-now()):'개장 '+left(CLK.openAt-now());
 }
+function schedule(){
+  clearTimeout(tickT);if(!CLK||CLK.ended)return;
+  const ms=CLK.nextAt-now()+1500+Math.random()*2500;
+  tickT=setTimeout(()=>refresh(),Math.max(1000,Math.min(ms,6*3600e3)));
+}
+/* ---------- 순위 (1x1 MATCH 회원, 모두 같은 날짜 기준) ---------- */
+let RANKS=null,RANKN=0,rankState='loading';
 async function loadRanks(){
-  try{const r=await fetch('/api/dstock/ranks',{cache:'no-store'});if(!r.ok)throw new Error(r.status);const d=await r.json();
-    RANKS=Array.isArray(d.rows)?d.rows:[];RANKN=d.count||RANKS.length;rankState='ok'}
+  try{const d=await api('/api/dstock/ranks');RANKS=Array.isArray(d.rows)?d.rows:[];RANKN=d.count||RANKS.length;rankState='ok'}
   catch(e){if(RANKS==null)rankState='err'}
   tabs();if(ui.tab==='rank')list();
-}
-async function initRank(){
-  try{const d=await (await fetch('/api/auth/me',{cache:'no-store'})).json();if(d&&d.user){LOGIN=true;NICK=d.user.nickname||''}}catch(e){}
-  const a=$('bAcct');
-  if(LOGIN){a.textContent=`${NICK}님 · 내 정보`;a.href='/account/'}
-  pushRank();loadRanks();
-  // 순위 탭을 보고 있는 동안 30초마다 새로 고침
-  setInterval(()=>{if(ui.tab==='rank'&&!document.hidden)loadRanks()},30000);
 }
 function rankList(){
   $('count').textContent='';
   const el=$('list');
   if(RANKS==null){el.innerHTML=`<p class="empty" style="padding:16px 8px">${rankState==='err'?'순위를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.':'순위를 불러오는 중…'}</p>`;return}
-  const note=LOGIN?`<b style="color:var(--ink)">${esc(NICK)}</b>님 자산은 진행할 때마다 순위에 반영돼요.`:`로그인하면 내 자산도 순위에 올라가요. <a href="/account/?next=${encodeURIComponent(location.pathname)}" style="color:var(--acc);font-weight:600;text-decoration:none">로그인 ›</a>`;
-  const head=`<p class="s" style="color:var(--sub);font-size:13px;margin:0 0 6px">${note}<br>총자산 = 현금 + 보유 주식 평가금액(배당금 포함). 사람마다 진행한 경기일이 달라요.</p>`;
+  const note=LOGIN?`<b style="color:var(--ink)">${esc(NICK)}</b>님 계좌도 순위에 있어요.`:`로그인하면 30만 원 계좌가 열리고 순위에 올라가요. <button type="button" data-login style="color:var(--acc);font-weight:600">로그인 ›</button>`;
+  const head=`<p class="s" style="color:var(--sub);font-size:13px;margin:0 0 6px">${note}<br>모두 같은 날짜(${st.day?`시즌 ${st.day}/${N}일 · ${sd(st.day-1)}`:'개장 전 시가'}) 기준이에요. 총자산 = 현금 + 보유 주식 평가금액(받은 배당금 포함).</p>`;
   if(!RANKS.length){el.innerHTML=`<div class="rk" style="padding:0 8px">${head}<p class="empty" style="padding:10px 0">아직 참가자가 없어요.</p></div>`;return}
-  el.innerHTML=`<div class="rk" style="padding:0 8px">${head}${RANKS.map(r=>{const me=!!r.me,rk=+r.rank||0,day=Math.max(0,Math.min(N,+r.day||0)),total=+r.total||0,ret=total/START-1;return `<div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 8px;border-radius:12px;${me?'background:var(--card2)':''}">
+  el.innerHTML=`<div class="rk" style="padding:0 8px">${head}${RANKS.map(r=>{const me=!!r.me,rk=+r.rank||0,total=+r.total||0,ret=total/START-1;return `<div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 8px;border-radius:12px;${me?'background:var(--card2)':''}">
     <b class="num" style="font-size:17px;color:${rk<=3?'var(--acc)':'var(--sub)'}">${rk}</b>
-    <div><div style="font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name||'참가자')}${me?' <span style="color:var(--acc);font-size:13px">나</span>':''}</div><div style="font-size:12.5px;color:var(--sub)">경기일 ${day}/${N}${day?` · ${sd(day-1)}`:' · 개장 전'} · 배당 ${won(+r.div||0)}</div></div>
+    <div><div style="font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name||'참가자')}${me?' <span style="color:var(--acc);font-size:13px">나</span>':''}</div><div style="font-size:12.5px;color:var(--sub)">받은 배당금 ${won(+r.div||0)}</div></div>
     <div style="text-align:right"><b class="num">${won(total)}</b><br><span class="num ${cls(ret)}" style="font-size:13.5px;font-weight:600">${pct(ret)}</span></div></div>`}).join('')}</div>`;
 }
-/* 배당: 6경기일마다 결산. 그 6일 종가가 모두 9,000원 이상이고, 결산 구간 시작부터 계속 보유한 수량에 1주당 150원 */
+/* 배당: 시즌 6일(실제 운영 2일)마다 결산. 그 6일 종가가 모두 9,000원 이상이고, 결산 구간 시작부터 계속 보유한 수량에 1주당 150원 */
 const wStart=k=>Math.floor(k/DP)*DP;
 const nextPay=k=>(Math.floor(k/DP)+1)*DP;
 function divOk(p,end){for(let i=end-DP+1;i<=end;i++)if(!(p.series[i]>=DLINE))return false;return true}
 function daysAbove(p,k){let n=0;for(let i=wStart(k)+1;i<=k;i++)if(p.series[i]>=DLINE)n++;else return -1;return n}
-function payDiv(k){let tot=0,cnt=0;for(const[key,h]of Object.entries(st.hold)){const p=byKey[key],w=Math.min(h.w||0,h.q);if(w>0&&divOk(p,k)){const a=w*DIV;st.cash+=a;tot+=a;cnt++;st.log.push({d:k,k:key,q:w,p:DIV,v:1})}h.w=h.q}st.divSum=(st.divSum||0)+tot;return tot}
 
 const px=p=>p.series[st.day];
 const chg=p=>st.day?p.series[st.day]/p.series[st.day-1]-1:0;
@@ -370,18 +384,19 @@ function shell(){
 }
 
 function header(){
-  const k=st.day;
-  $('dDate').textContent=k?dl(k-1):'개장 전';
-  $('dSub').textContent=k?`경기일 ${k}/${N} · 장 마감`:'랠리픽 연봉 기준 시가';
-  for(const id of ['bNext','bWeek','bMonth','bEnd'])$(id).disabled=k>=N;
-  $('bNext').textContent=k>=N?'시즌 종료':'다음 경기일';
+  const k=st.day,c=CLK;
+  const md=t=>{const d=kst(t);return `${d.getUTCMonth()+1}/${d.getUTCDate()} (${WD[d.getUTCDay()]})`};
+  if(!c||!c.open){$('dDate').textContent='개장 전';$('dSub').textContent=c?`${md(c.openAt)} ${hm(c.openAt)} 개장`:'랠리픽 연봉 기준 시가'}
+  else if(!k){$('dDate').textContent='개장 · 시가';$('dSub').textContent=`${hm(c.nextAt)} 첫 주가 발표`}
+  else{$('dDate').textContent=dl(k-1);$('dSub').textContent=c.ended?`시즌 ${k}/${N}일 · 최종`:`시즌 ${k}/${N}일 · ${hm(c.nextAt)} 발표`}
+  $('bNext').disabled=!c||c.ended;tickText();
 }
 function account(){
   const k=st.day,sv=stockVal(),t=st.cash+sv,pl=t-START,r=t/START-1;
   const ir=IDX.all[k]/1000-1,diff=r-ir;
   $('acc').innerHTML=`<div class="acc">
     <div><div class="lab">내 총자산</div><div class="big num">${won(t)}</div><div class="pl num ${cls(pl)}">${sgn(pl)}${won(Math.abs(pl))} (${pct(r)})</div></div>
-    <div class="side">주문 가능 <b class="num">${won(st.cash)}</b><span style="font-size:13px">받은 배당금 ${won(st.divSum||0)}</span><br><button id="toHold" style="color:var(--acc);font-weight:600;margin-top:6px;min-height:32px">보유 ${Object.keys(st.hold).length}종목 보기 ›</button></div>
+    ${LOGIN?`<div class="side">주문 가능 <b class="num">${won(st.cash)}</b><span style="font-size:13px">받은 배당금 ${won(st.divSum||0)}</span><br><button id="toHold" style="color:var(--acc);font-weight:600;margin-top:6px;min-height:32px">보유 ${Object.keys(st.hold).length}종목 보기 ›</button></div>`:`<div class="side">시작 자금 <b class="num">${won(START)}</b><span style="font-size:13px">로그인하면 계좌가 열려요</span><br><button type="button" data-login style="color:var(--acc);font-weight:600;margin-top:6px;min-height:32px">로그인하고 참가 ›</button></div>`}
   </div>
   <div class="idx">
     <div>야구지수 전체<b class="num">${IDX.all[k].toFixed(1)} <span class="${cls(IDX.all[k]/(IDX.all[Math.max(0,k-1)])-1)}" style="font-size:13px">${pct(IDX.all[k]/IDX.all[Math.max(0,k-1)]-1)}</span></b></div>
@@ -392,13 +407,13 @@ function account(){
   const e=$('end');
   if(k>=N){
     let best=null;for(const[key,h]of Object.entries(st.hold)){const g=h.q*px(byKey[key])-h.cost;if(!best||g>best[1])best=[key,g]}
-    e.innerHTML=`<b>2026 시즌 종료</b>최종 자산 ${won(t)}, 수익률 ${pct(r)} (배당금 ${won(st.divSum||0)} 포함). 전체 지수(${pct(ir)})보다 ${Math.abs(diff*100).toFixed(1)}%p ${diff>=0?'앞섰어요':'뒤졌어요'}.`+(best&&best[1]>0?` 가장 많이 번 종목은 ${esc(byKey[best[0]].n)}이에요.`:'')+' 메뉴에서 처음부터 다시 할 수 있어요.';
+    e.innerHTML=`<b>2026 시즌 종료</b>최종 자산 ${won(t)}, 수익률 ${pct(r)} (배당금 ${won(st.divSum||0)} 포함). 전체 지수(${pct(ir)})보다 ${Math.abs(diff*100).toFixed(1)}%p ${diff>=0?'앞섰어요':'뒤졌어요'}.`+(best&&best[1]>0?` 가장 많이 번 종목은 ${esc(byKey[best[0]].n)}이에요.`:'')+' 순위 탭에서 최종 순위를 볼 수 있어요.';
     e.classList.add('on');
   }else e.classList.remove('on');
 }
 function movers(){
   const el=$('movers'),k=st.day;
-  if(!k){el.innerHTML=`<div class="mv-h"><h2>오늘의 급등락</h2></div><p class="empty">위쪽 <b>다음 경기일</b>을 누르면 날짜가 넘어가며 랠리픽 연봉대로 주가가 움직여요. 연봉 기록은 4월 17일부터라 그 전까지는 시가 그대로예요.</p>`;return}
+  if(!k){const c=CLK;el.innerHTML=`<div class="mv-h"><h2>오늘의 급등락</h2></div><p class="empty">${c&&!c.open?`<b>${kday(c.openAt)} ${hm(c.openAt)}</b>에 개장해요. 그 뒤 매일 4시·12시·20시에 시즌 하루씩 장이 마감되고, 랠리픽 연봉대로 새 주가가 나와요. 지금은 시가만 볼 수 있어요.`:`개장했어요. 지금은 시가로 사고팔 수 있고, <b>${c?hm(c.nextAt):''}</b>에 ${sd(0)} 장이 마감되며 첫 주가가 나와요.`} 연봉 기록은 4월 17일부터라 그 전까지는 시가 그대로예요.</p>`;return}
   const pl=S.filter(p=>Math.abs(chg(p))>0.00005);
   const arr=pl.sort((a,b)=>ui.mv==='up'?chg(b)-chg(a):chg(a)-chg(b)).slice(0,10);
   el.innerHTML=`<div class="mv-h"><h2>오늘의 급등락</h2><span style="flex:1"></span><div class="seg"><button data-mv="up" aria-pressed="${ui.mv==='up'}">급등</button><button data-mv="dn" aria-pressed="${ui.mv==='dn'}">급락</button></div></div>
@@ -456,7 +471,7 @@ function list(){
 }
 function logList(){
   $('count').textContent='';
-  $('list').innerHTML=st.log.length?`<div class="loglist" style="padding:0 8px">${st.log.slice().reverse().map(l=>{const p=byKey[l.k];return `<div><span class="w">${l.d?sd(l.d-1):'개장 전'}</span><b class="${l.v?'':l.b?'up':'dn'}" style="${l.v?'color:var(--star)':''}">${l.v?'배당':l.b?'구매':'판매'}</b><button style="text-align:left;font-weight:600" data-k="${l.k}">${esc(p.n)} ${l.q}주</button><span class="num">${won(l.q*l.p)}</span></div>`}).join('')}</div>`:'<p class="empty" style="padding:16px 8px">아직 거래가 없어요.</p>';
+  $('list').innerHTML=st.log.length?`<div class="loglist" style="padding:0 8px">${st.log.slice().reverse().map(l=>{const p=byKey[l.k];return `<div><span class="w">${l.d?sd(l.d-1):'개장'}</span><b class="${l.v?'':l.b?'up':'dn'}" style="${l.v?'color:var(--star)':''}">${l.v?'배당':l.b?'구매':'판매'}</b><button style="text-align:left;font-weight:600" data-k="${l.k}">${esc(p.n)} ${l.q}주</button><span class="num">${won(l.q*l.p)}</span></div>`}).join('')}</div>`:'<p class="empty" style="padding:16px 8px">아직 거래가 없어요.</p>';
 }
 function toggleW(k){
   const i=st.watch.indexOf(k);if(i>=0)st.watch.splice(i,1);else st.watch.push(k);
@@ -483,8 +498,8 @@ function detail(){
   const salNow=Math.round(px(p)/10),salPrev=Math.round(p.series[Math.max(0,k-1)]/10);
   let why;
   if(!k)why=`<b>개장 전 시가</b><div class="s">${base}했어요. 주가는 랠리픽 연봉 × 10원이에요.</div>`;
-  else{const ln=inf?ENGINE.lineOf(p.k,p.g[k-1]):'';why=`<b>랠리픽 연봉 ${salPrev} → ${salNow}</b><div class="s">${salNow>salPrev?'연봉이 올라 주가도 올랐어요':salNow<salPrev?'연봉이 내려 주가도 내렸어요':'연봉이 그대로라 주가도 그대로예요'}.</div>`+(inf?`<div class="s">${sd(k-1)} 랠리픽 ${ptxt(inf.s)}${ln?' · '+esc(ln):''}</div>`:`<div class="s">${sd(k-1)} 휴식·결장</div>`)}
-  const tr=k?TEAMRES[p.t][k-1]:'-',tw={W:'팀 승리',L:'팀 패배',D:'팀 무승부'}[tr];
+  else{const ln=inf?ENGINE.lineOf(p.k,p.g[k-1]):'';why=`<b>랠리픽 연봉 ${salPrev} → ${salNow}</b><div class="s">${salNow>salPrev?'연봉이 올라 주가도 올랐어요':salNow<salPrev?'연봉이 내려 주가도 내렸어요':'연봉이 그대로라 주가도 그대로예요'}.</div>`+(inf?`<div class="s">${sd(k-1)} 랠리픽 ${ptxt(inf.s)}${ln?' · '+esc(ln):''}</div>`:`<div class="s">${sd(k-1)} ${GAMEDAY[k-1]?'휴식·결장':'KBO 경기 없는 날'}</div>`)}
+  const tr=k?TEAMRES[p.t][k-1]:'-',offDay=k&&!GAMEDAY[k-1],tw={W:'팀 승리',L:'팀 패배',D:'팀 무승부'}[tr];
   const ys=p.series.slice(0,k+1);
   const recent=[];for(let i=k-1;i>=0&&recent.length<10;i--)if(p.info[i])recent.push(i);
   el.innerHTML=`
@@ -493,7 +508,7 @@ function detail(){
     <div class="price num">${won(px(p))}</div>
     <div class="chg num ${k?cls(c):'fl'}">${k?`어제보다 ${sgn(diff)}${won(Math.abs(diff))} (${pct(c)})`:'개장 전 시가'}</div>
     <div class="chartbox"><svg id="chart" role="img" aria-label="${esc(p.n)} 주가 차트"></svg><div class="tip" id="tip"></div></div>
-    <div class="rng" id="rng">${[[6,'1주'],[25,'1달'],[75,'3달'],[0,'시즌']].map(([v,l])=>`<button data-r="${v}" aria-pressed="${ui.range===v}">${l}</button>`).join('')}</div>
+    <div class="rng" id="rng">${[[7,'1주'],[30,'1달'],[90,'3달'],[0,'시즌']].map(([v,l])=>`<button data-r="${v}" aria-pressed="${ui.range===v}">${l}</button>`).join('')}</div>
     <div class="sec"><h3>오늘 주가 변동</h3><div class="why">${why}${tw?`<div class="s">${tw}</div>`:''}</div></div>
     ${h?`<div class="sec"><h3>내 주식</h3><div class="mine"><div>보유 수량<b class="num">${h.q}주</b></div><div>평균 단가<b class="num">${won(h.cost/h.q)}</b></div><div>평가 금액<b class="num">${won(h.q*px(p))}</b></div><div>수익<b class="num ${cls(h.q*px(p)-h.cost)}">${sgn(h.q*px(p)-h.cost)}${won(Math.abs(h.q*px(p)-h.cost))} (${pct(h.q*px(p)/h.cost-1)})</b></div></div></div>`:''}
     ${divBox(p)}<div class="sec"><h3>시세 정보</h3><div class="grid">
@@ -502,7 +517,7 @@ function detail(){
     </div></div>
     <div class="sec"><h3>2026 누적 기록 <span class="fl" style="font-size:13px;font-weight:500">${gamesTo(p)}경기</span></h3><div class="grid">${cum(p).map(([l,v])=>`<div>${l}<b class="num">${v}</b></div>`).join('')}</div></div>
     <div class="sec"><h3>최근 경기</h3><div class="games">${recent.length?recent.map(i=>{const r=p.series[i+1]/p.series[i]-1;return `<div><span class="w">${sd(i)}</span><span><b>랠리픽 ${ptxt(p.info[i].s)}</b> ${esc(ENGINE.lineOf(p.k,p.g[i]))}</span><span class="c num ${cls(r)}">${pct(r)}</span></div>`}).join(''):'<p class="empty">아직 경기 기록이 없어요.</p>'}</div></div>
-    <div class="cta"><button class="s" id="oSell" ${h?'':'disabled'}>판매하기</button><button class="b" id="oBuy">구매하기</button></div>`;
+    <div class="cta">${canTrade()?'':`<div class="ctanote">${CLK&&!CLK.open?`${kday(CLK.openAt)} ${hm(CLK.openAt)} 개장 후 사고팔 수 있어요`:'시즌이 끝나서 더 사고팔 수 없어요'}</div>`}<button class="s" id="oSell" ${h&&canTrade()?'':'disabled'}>판매하기</button><button class="b" id="oBuy" ${canTrade()?'':'disabled'}>구매하기</button></div>`;
   chartRO.disconnect();chartRO.observe($('chart'));chart();
 }
 let hoverI=null;
@@ -538,9 +553,9 @@ function divBox(p){
   if(np>N)return `<div class="sec"><h3>배당</h3><div class="why"><div class="s">이번 시즌 배당 결산이 모두 끝났어요.</div></div></div>`;
   const n=daysAbove(p,k),done=k-wStart(k),w=h?Math.min(h.w||0,h.q):0,left=np-k;
   let head,sub;
-  if(n<0){head='이번 주 배당 대상 아님';sub=`이번 결산 구간에 ${won(DLINE)} 아래로 내려간 날이 있어요. 다음 구간은 ${left}경기일 뒤 시작돼요.`}
+  if(n<0){head='이번 주 배당 대상 아님';sub=`이번 결산 구간에 ${won(DLINE)} 아래로 내려간 날이 있어요. 다음 구간은 ${left}일 뒤 시작돼요.`}
   else if(px(p)<DLINE&&done===0){head='배당 대상 아님';sub=`주가가 ${won(DLINE)} 이상이어야 배당을 받을 수 있어요.`}
-  else{head=`배당 진행 중 · ${n}/${DP}일 유지`;sub=`${left}경기일 뒤 결산까지 매일 ${won(DLINE)} 이상이면 1주당 ${won(DIV)} 지급.`}
+  else{head=`배당 진행 중 · ${n}/${DP}일 유지`;sub=`${left}일 뒤 결산까지 매일 ${won(DLINE)} 이상이면 1주당 ${won(DIV)} 지급.`}
   const mine=h?(w>0?`<div class="s">배당 받을 수량: <b>${w}주</b> → 예상 ${won(w*DIV)}</div>`:`<div class="s">이번 구간 시작 뒤에 산 주식은 다음 구간부터 배당 대상이에요.</div>`):'';
   return `<div class="sec"><h3>배당</h3><div class="why"><b>${head}</b><div class="s">${sub}</div>${mine}</div></div>`;
 }
@@ -549,7 +564,7 @@ function detClick(e){
   if(t.closest('#back'))return closeDet();
   if(t.closest('#dStar'))return toggleW(ui.sel);
   const r=t.closest('[data-r]');if(r){ui.range=+r.dataset.r;hoverI=null;detail();return}
-  if(t.closest('#oBuy'))return openOrder('b');
+  if(t.closest('#oBuy'))return LOGIN?openOrder('b'):openLogin();
   if(t.closest('#oSell'))return openOrder('s');
 }
 const mq=matchMedia('(max-width:979px)');
@@ -589,15 +604,20 @@ $('order').onclick=e=>{
 };
 let busy=false;
 async function trade(){
-  if(busy)return;
-  if(!freeOk){busy=true;const ok=await canPlay();busy=false;if(!ok){$('dimOrder').classList.remove('on');return}}
-  const p=byKey[ui.sel],price=px(p),b=ui.otype==='b',q=oq;
-  if(b){if(q*price>st.cash)return;st.cash-=q*price;const h=st.hold[p.key]||(st.hold[p.key]={q:0,cost:0});h.q+=q;h.cost+=q*price;if(st.day%DP===0)h.w=(h.w||0)+q}
-  else{const h=st.hold[p.key];if(!h||h.q<q)return;st.cash+=q*price;h.cost-=h.cost*q/h.q;h.q-=q;h.w=Math.min(h.w||0,h.q);if(!h.q)delete st.hold[p.key]}
-  st.log.push({d:st.day,k:p.key,q,p:price,b:b?1:0});save();
-  $('dimOrder').classList.remove('on');
-  toast(`${p.n} ${q}주 ${b?'구매':'판매'} 완료`);
-  render();
+  if(busy)return;busy=true;
+  const p=byKey[ui.sel],b=ui.otype==='b',q=oq,go=$('oGo');
+  if(go){go.disabled=true;go.textContent='주문 중…'}
+  try{
+    const r=await api('/api/dstock/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:p.key,side:b?'b':'s',q,day:st.day})});
+    setClock(r.clock);setAcct(r.acct);
+    $('dimOrder').classList.remove('on');
+    toast(`${p.n} ${q}주 ${b?'구매':'판매'} 완료 · 1주 ${won(r.price)}`);
+    render();if(ui.tab==='rank')loadRanks();
+  }catch(e){
+    if(e.j&&e.j.stale){$('dimOrder').classList.remove('on');toast(e.message);busy=false;refresh();return}
+    const er=$('order').querySelector('.err');if(er)er.textContent=e.message;
+    if(go){go.disabled=false;go.textContent=`${q}주 ${b?'구매하기':'판매하기'}`}
+  }finally{busy=false}
 }
 
 /* ---------- misc ---------- */
@@ -606,30 +626,54 @@ for(const d of document.querySelectorAll('.dim'))d.onclick=e=>{if(e.target===d||
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.querySelector('.dim.on');if(o)o.classList.remove('on');else if($('det')?.classList.contains('open'))closeDet();$('pop').classList.remove('on')}});
 $('bMenu').onclick=e=>{e.stopPropagation();$('pop').classList.toggle('on')};
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$('pop').classList.remove('on')});
-async function advance(n){if(!S||busy)return;
-  if(!freeOk){busy=true;const ok=await canPlay();busy=false;if(!ok){$('pop').classList.remove('on');return}}
-  const before=st.day,to=Math.min(N,st.day+n);let dv=0;while(st.day<to){st.day++;if(st.day%DP===0)dv+=payDiv(st.day)}save();$('pop').classList.remove('on');render();if(st.day>before)toast((n===1?`${dl(st.day-1)} 장 마감`:`${dl(st.day-1)}까지 넘겼어요`)+(dv?` · 배당금 ${won(dv)} 입금`:''))}
-$('bNext').onclick=()=>advance(1);$('bWeek').onclick=()=>advance(6);$('bMonth').onclick=()=>advance(25);$('bEnd').onclick=()=>advance(N);
+$('bNext').onclick=()=>$('dimRules').classList.add('on');
 $('bRules').onclick=()=>{$('pop').classList.remove('on');$('dimRules').classList.add('on')};
-let arm=0;$('bReset').onclick=e=>{e.stopPropagation();if(!arm){arm=1;$('bReset').textContent='한 번 더 누르면 초기화';setTimeout(()=>{arm=0;$('bReset').textContent='처음부터 다시'},3000);return}
-  arm=0;$('bReset').textContent='처음부터 다시';const w0=st.watch;st=fresh();st.watch=w0;freeOk=false;save();$('pop').classList.remove('on');render();toast('처음부터 다시 시작해요')};
+document.addEventListener('click',e=>{if(e.target.closest('[data-login]'))openLogin()});
+setInterval(tickText,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CLK&&CLK.nextAt&&now()>=CLK.nextAt)refresh()});
 function render(){header();account();movers();tabs();list();detail()}
 
 /* ---------- load ---------- */
-async function boot(){
-  const res=await fetch('data.json');const reader=res.body?.getReader();let txt='';
+async function getData(first){
+  const res=await fetch('/api/dstock/data');if(!res.ok)throw new Error('data');
+  if(!first)return res.json();
+  const reader=res.body?.getReader();let txt='';
   if(reader){const dec=new TextDecoder();let got=0;for(;;){const {done,value}=await reader.read();if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});$('prog').textContent=`${Math.round(got/1024)}KB`}txt+=dec.decode()}
   else txt=await res.text();
-  const D=JSON.parse(txt);DATES=D.dates;TEAMRES=D.teams;N=DATES.length;
-  S=D.p.filter(x=>D.sal[x[0]]).map(([id,n,t,k,pos,b,ln,e0,g25,se])=>{const g=ENGINE.decode(k,ln),sc=ENGINE.decodeScore(se),ss=D.sal[id],series=[];for(let i=0;i<ss.length;i+=2)series.push(parseInt(ss.substr(i,2),36)*10);const info=[];for(let i=0;i<N;i++)info.push(sc[i]!=null?{s:sc[i]}:null);return {key:k+id,id,n,t,k,pos,e0,g,sc,series,info,cho:cho(n)}});
-  byKey=Object.fromEntries(S.map(p=>[p.key,p]));
-  const mk=f=>{const a=S.filter(f),o=[];for(let i=0;i<=N;i++)o.push(a.reduce((s,p)=>s+p.series[i]/p.series[0],0)/a.length*1000);return o};
-  IDX={all:mk(()=>true),B:mk(p=>p.k==='B'),P:mk(p=>p.k==='P')};
-  st=load();st.watch=st.watch.filter(k=>byKey[k]);for(const k in st.hold)if(!byKey[k])delete st.hold[k];
-  ui.sel=st.watch[0]||(byKey.B2733?'B2733':S[0].key);
-  shell();chips();render();initRank();
+  return JSON.parse(txt);
 }
-boot().catch(()=>{$('root').textContent='시즌 기록을 불러오지 못했어요. 새로고침해 주세요.'});
+function build(D){
+  DATES=D.dates;N=DATES.length;DK=D.day;
+  const g2c=D.gdates.map(d=>DATES.indexOf(d));GAMEDAY=new Array(N).fill(false);g2c.forEach(c=>{if(c>=0)GAMEDAY[c]=true});
+  const rm=o=>{const r={};for(const k in o){const c=g2c[+k];if(c>=0)r[c]=o[k]}return r};
+  TEAMRES={};for(const t in D.teams){const a=new Array(N).fill('-');const src=D.teams[t];for(let i=0;i<g2c.length;i++)if(g2c[i]>=0)a[g2c[i]]=(typeof src==='string'?src[i]:src[i])||'-';TEAMRES[t]=typeof src==='string'?a.join(''):a}
+  S=D.p.filter(x=>D.sal[x[0]]).map(([id,n,t,k,pos,b,ln,e0,g25,se])=>{const g=rm(ENGINE.decode(k,ln||'')),sc=rm(ENGINE.decodeScore(se||'')),ss=D.sal[id],series=[];for(let i=0;i<ss.length;i+=2)series.push(parseInt(ss.substr(i,2),36)*10);const info=[];for(let i=0;i<N;i++)info.push(sc[i]!=null?{s:sc[i]}:null);return {key:k+id,id,n,t,k,pos,e0,g,sc,series,info,cho:cho(n)}});
+  byKey=Object.fromEntries(S.map(p=>[p.key,p]));
+  const mk=f=>{const a=S.filter(f),o=[];for(let i=0;i<=DK;i++)o.push(a.reduce((s,p)=>s+p.series[i]/p.series[0],0)/a.length*1000);return o};
+  IDX={all:mk(()=>true),B:mk(p=>p.k==='B'),P:mk(p=>p.k==='P')};
+}
+async function refresh(first){
+  if(loading)return;loading=true;
+  try{
+    let [D,ac]=await Promise.all([getData(first),api('/api/dstock/account')]);
+    setClock(ac.clock);
+    if(ac.clock.day!==D.day)D=await getData(false); // 마감 시각과 겹쳤을 때 한 번 더
+    const prevDay=st?st.day:null,prevDiv=st?st.divSum:0;
+    build(D);
+    if(!st)st={day:D.day,cash:START,hold:{},log:[],divSum:0,watch:loadWatch()};
+    st.watch=st.watch.filter(k=>byKey[k]);st.day=D.day;
+    LOGIN=!!ac.login;NICK=ac.nickname||'';
+    if(ac.acct)setAcct(ac.acct);
+    acctMenu();
+    $('rOpen').textContent=`${kday(CLK.openAt)} ${hm(CLK.openAt)}`;$('rEnd').textContent=`${kday(CLK.endAt,1)} ${hm(CLK.endAt)}`;
+    if(first){ui.sel=st.watch[0]||(byKey.B2733?'B2733':S[0].key);shell();chips()}
+    hoverI=null;render();
+    if(!first&&prevDay!=null&&st.day>prevDay){const dv=st.divSum-prevDiv;toast(`${dl(st.day-1)} 장 마감 · 새 주가가 나왔어요`+(dv>0?` · 배당금 ${won(dv)} 입금`:''))}
+    if(first||ui.tab==='rank'||st.day!==prevDay)loadRanks();
+    if(first){try{if(!localStorage.getItem('kbo-dstock-rules')){localStorage.setItem('kbo-dstock-rules','1');$('dimRules').classList.add('on')}}catch(e){}}
+  }finally{loading=false;schedule()}
+}
+refresh(true).catch(()=>{if(!S)$('root').textContent='시세를 불러오지 못했어요. 새로고침해 주세요.';else{loading=false;schedule()}});
 }
 </script>
 </body>
