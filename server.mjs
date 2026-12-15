@@ -369,8 +369,8 @@ createServer(async (req, res) => {
     if (!ok) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); res.end('페이지를 찾을 수 없어요.'); return; }
     if (path === '/owner') { res.writeHead(301, { location: '/owner/' }); res.end(); return; }
   }
-  // 새로 추가한 게임(바그찰·데스게임, 선수 주식 매일 시세)은 공개 전이라 대표·관리자 계정만 열림. 다른 사람에게는 없는 페이지
-  const gated = ['/dg', '/stock/daily'].find(b => path === b || path.startsWith(b + '/'));
+  // 새로 추가한 게임(바그찰·데스게임)은 공개 전이라 대표·관리자 계정만 열림. 다른 사람에게는 없는 페이지
+  const gated = ['/dg'].find(b => path === b || path.startsWith(b + '/'));
   if (gated) {
     let ok = false;
     try { const u = await Accounts.refreshAdmin(Accounts.userFromReq(req)); ok = !!(u && (u.admin || u.owner)); } catch (e) { console.error(e); }
@@ -378,7 +378,7 @@ createServer(async (req, res) => {
     if (path === gated) { res.writeHead(301, { location: gated + '/' }); res.end(); return; }
   }
   const adminPage = path === '/owner/' || path.startsWith('/owner/') || !!gated;
-  if (['/slither', '/wallgo', '/wallgo1', '/blackwhite', '/auction/online', '/blackwhite/online', '/auction/ai', '/history', '/account'].includes(path)) {
+  if (['/slither', '/wallgo', '/wallgo1', '/blackwhite', '/auction/online', '/blackwhite/online', '/auction/ai', '/history', '/account', '/stock/daily'].includes(path)) {
     res.writeHead(301, { location: path + '/' });
     res.end();
     return;
