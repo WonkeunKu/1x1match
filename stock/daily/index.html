@@ -368,7 +368,7 @@ function shell(){
   $('today').onchange=e=>{ui.today=e.target.checked;ui.shown=PAGE;list()};
   $('sort').onchange=e=>{ui.sort=e.target.value;ui.dir=ui.sort==='name'?1:-1;ui.shown=PAGE;list()};
   $('dir').onclick=()=>{ui.dir*=-1;list()};
-  $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;ui.tab=b.dataset.tab;ui.shown=PAGE;tabs();list()};
+  $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;ui.tab=b.dataset.tab;ui.shown=PAGE;tabs();list();if(ui.tab==='rank')loadRanks()};
   $('kinds').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;ui.kind=b.dataset.v;ui.pos='all';ui.shown=PAGE;chips();list()};
   $('poss').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;ui.pos=b.dataset.v;ui.shown=PAGE;chips();list()};
   $('teams').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;ui.team=b.dataset.v;ui.shown=PAGE;chips();list()};
